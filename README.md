@@ -57,6 +57,3 @@ I’m a passionate developer who enjoys building things, learning every day, and
 
 <a href="https://www.buymeacoffee.com/primewaaag"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="50" width="210" alt="Buy Me A Coffee" /></a>
 
-## GitHub Activity Graph
-
-<img src="https://github-readme-activity-graph.vercel.app/graph?username=primewaaag&radius=16&theme=react&area=true&order=5" height="300" alt="activity-graph" />
