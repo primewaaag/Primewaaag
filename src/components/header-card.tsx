@@ -3,6 +3,7 @@ import { site, socials } from "@/data/site";
 import { BrandIcon } from "@/components/brand-icons";
 import { Toolbar } from "@/components/toolbar";
 import { RotatingTitle } from "@/components/rotating-title";
+import { VisitorCount } from "@/components/visitor-count";
 
 export function HeaderCard() {
   return (
@@ -33,7 +34,8 @@ export function HeaderCard() {
             <Toolbar />
           </div>
           <RotatingTitle titles={site.roles} />
-          <div className="mt-1.5 -ml-1.5 flex items-center gap-0.5">
+          <div className="mt-1.5 flex items-center justify-between gap-3">
+            <div className="-ml-1.5 flex flex-wrap items-center gap-0.5">
             {socials.map((s) => (
               <a
                 key={s.name}
@@ -46,6 +48,8 @@ export function HeaderCard() {
                 <BrandIcon name={s.name} className="size-4" />
               </a>
             ))}
+            </div>
+            <VisitorCount />
           </div>
         </div>
       </div>
