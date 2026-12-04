@@ -1,0 +1,201 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #f7f7f4;
+  --fg: #18181b;
+  --muted: #71717a;
+  --card: #ffffff;
+  --line: #e4e4e0;
+  --dot: #d6d6d0;
+  --accent: #16a34a;
+  --g0: #ebebe6;
+  --g1: #bbf7d0;
+  --g2: #4ade80;
+  --g3: #16a34a;
+  --g4: #14532d;
+}
+
+.dark {
+  --bg: #0b0b0c;
+  --fg: #ececec;
+  --muted: #8b8b93;
+  --card: #121214;
+  --line: #222226;
+  --dot: #1d1d21;
+  --accent: #4ade80;
+  --g0: #18181b;
+  --g1: #14532d;
+  --g2: #15803d;
+  --g3: #22c55e;
+  --g4: #86efac;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+}
+
+/* Tailwind v4 resets buttons to the default arrow — restore the hand cursor on everything clickable */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href],
+  summary,
+  label[for],
+  select {
+    cursor: pointer;
+  }
+  :disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  /* visible outline only for keyboard users (mouse clicks stay clean) */
+  :focus-visible {
+    outline: 2px solid var(--fg);
+    outline-offset: 2px;
+  }
+}
+
+/* one easing for every hover/colour transition */
+@theme {
+  --default-transition-duration: 180ms;
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+/* dark/light switch: a circular reveal drawn by the View Transitions API (see toolbar.tsx) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--fg);
+  /* faint dotted grid */
+  background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+::selection {
+  background: var(--accent);
+  color: #000;
+}
+
+/* the content column with dashed guide rails */
+.rail {
+  border-left: 1px dashed var(--line);
+  border-right: 1px dashed var(--line);
+  background: var(--bg);
+}
+
+.dashed-top {
+  border-top: 1px dashed var(--line);
+}
+
+.prose-mdx h2 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin-top: 1.75rem;
+  margin-bottom: 0.5rem;
+}
+.prose-mdx p {
+  color: var(--muted);
+  line-height: 1.7;
+  margin-bottom: 0.9rem;
+}
+.prose-mdx ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+  color: var(--muted);
+  margin-bottom: 0.9rem;
+}
+.prose-mdx li {
+  margin-bottom: 0.25rem;
+}
+.prose-mdx a {
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.prose-mdx code {
+  font-family: var(--font-geist-mono);
+  font-size: 0.85em;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+}
+
+/* "Become a supporter" popup: fade + scale in/out, dimmed blurred backdrop */
+.support-dialog {
+  opacity: 0;
+  transform: translateY(8px) scale(0.97);
+  transition:
+    opacity 220ms var(--ease-out-soft),
+    transform 220ms var(--ease-out-soft),
+    overlay 220ms allow-discrete,
+    display 220ms allow-discrete;
+}
+.support-dialog[open] {
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  .support-dialog[open] {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+.support-dialog::backdrop {
+  background: rgb(0 0 0 / 0);
+  backdrop-filter: blur(0);
+  transition:
+    background 220ms,
+    backdrop-filter 220ms,
+    overlay 220ms allow-discrete,
+    display 220ms allow-discrete;
+}
+.support-dialog[open]::backdrop {
+  background: rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(3px);
+}
+@starting-style {
+  .support-dialog[open]::backdrop {
+    background: rgb(0 0 0 / 0);
+    backdrop-filter: blur(0);
+  }
+}
