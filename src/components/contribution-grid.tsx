@@ -75,7 +75,7 @@ export function ContributionGrid({
                   height={CELL}
                   rx={2}
                   fill={FILL[d.level]}
-                  className="cursor-default transition-[stroke] duration-100"
+                  className="cursor-pointer transition-[stroke] duration-100"
                   stroke={tip?.day.date === d.date ? "var(--fg)" : "transparent"}
                   strokeWidth={1}
                   onMouseEnter={(e) => show(d, e.currentTarget)}
