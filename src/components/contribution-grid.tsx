@@ -75,7 +75,7 @@ export function ContributionGrid({
                   height={CELL}
                   rx={2}
                   fill={FILL[d.level]}
-                  className="transition-[stroke] duration-100"
+                  className="cursor-default transition-[stroke] duration-100"
                   stroke={tip?.day.date === d.date ? "var(--fg)" : "transparent"}
                   strokeWidth={1}
                   onMouseEnter={(e) => show(d, e.currentTarget)}
@@ -96,12 +96,12 @@ export function ContributionGrid({
         >
           <div
             key={tip.day.date}
-            className="animate-[tip-in_140ms_cubic-bezier(0.22,1,0.36,1)] rounded-md border border-line bg-card px-2.5 py-1.5 text-[11px] whitespace-nowrap shadow-lg"
+            className="flex animate-[tip-in_140ms_cubic-bezier(0.22,1,0.36,1)] flex-col gap-0.5 rounded-lg border border-line bg-card px-3 py-2 whitespace-nowrap shadow-lg"
           >
-            <span className="font-medium text-fg">
+            <span className="text-sm leading-tight font-semibold text-fg">
               {tip.day.count === 0 ? "No" : tip.day.count} contribution{tip.day.count === 1 ? "" : "s"}
             </span>
-            <span className="text-muted"> · {formatDate(tip.day.date)}</span>
+            <span className="text-[11px] leading-tight text-muted">{formatDate(tip.day.date)}</span>
           </div>
         </div>
       )}
