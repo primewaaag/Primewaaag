@@ -19,7 +19,7 @@ export const site = {
 } as const;
 
 export type Social = {
-  name: "GitHub" | "YouTube" | "Twitch" | "TikTok" | "X" | "Discord";
+  name: "GitHub" | "YouTube" | "Twitch" | "TikTok" | "X" | "Discord" | "Buy Me a Coffee" | "Email";
   href: string;
 };
 
@@ -30,6 +30,8 @@ export const socials: Social[] = [
   { name: "TikTok", href: "https://www.tiktok.com/@primewaaag" },
   { name: "X", href: "https://x.com/primewaaag" },
   { name: "Discord", href: "https://discord.gg/N5T4SXfE2N" },
+  { name: "Buy Me a Coffee", href: site.supportUrl },
+  { name: "Email", href: `mailto:${site.email}` },
 ];
 
 // Where people can support you, shown under "Become a supporter". Remove or comment out

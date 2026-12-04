@@ -25,11 +25,9 @@ function formatDate(iso: string) {
 export function ContributionGrid({
   weeks,
   labels,
-  user,
 }: {
   weeks: (Day | null)[][];
   labels: { x: number; text: string }[];
-  user: string;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [tip, setTip] = useState<Tip | null>(null);
@@ -69,28 +67,19 @@ export function ContributionGrid({
           {weeks.map((w, x) =>
             w.map((d, y) =>
               d ? (
-                <a
+                <rect
                   key={d.date}
-                  href={`https://github.com/${user}?tab=overview&from=${d.date}&to=${d.date}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={`${d.count} contributions on ${d.date}`}
-                >
-                  <rect
-                    x={x * STEP}
-                    y={y * STEP}
-                    width={CELL}
-                    height={CELL}
-                    rx={2}
-                    fill={FILL[d.level]}
-                    className="cursor-pointer outline-none transition-[stroke] duration-100"
-                    stroke={tip?.day.date === d.date ? "var(--fg)" : "transparent"}
-                    strokeWidth={1}
-                    onMouseEnter={(e) => show(d, e.currentTarget)}
-                    onFocus={(e) => show(d, e.currentTarget)}
-                    onBlur={() => setTip(null)}
-                  />
-                </a>
+                  x={x * STEP}
+                  y={y * STEP}
+                  width={CELL}
+                  height={CELL}
+                  rx={2}
+                  fill={FILL[d.level]}
+                  className="transition-[stroke] duration-100"
+                  stroke={tip?.day.date === d.date ? "var(--fg)" : "transparent"}
+                  strokeWidth={1}
+                  onMouseEnter={(e) => show(d, e.currentTarget)}
+                />
               ) : null,
             ),
           )}

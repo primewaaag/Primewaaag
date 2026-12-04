@@ -58,7 +58,7 @@ export async function GitHubGraph() {
 
   return (
     <div>
-      <ContributionGrid weeks={weeks} labels={labels} user={site.githubUser} />
+      <ContributionGrid weeks={weeks} labels={labels} />
       <div className="mt-2 flex items-center justify-between text-[11px] text-muted">
         <a
           href={`https://github.com/${site.githubUser}`}

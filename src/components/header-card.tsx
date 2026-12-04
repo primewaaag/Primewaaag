@@ -38,8 +38,7 @@ export function HeaderCard() {
               <a
                 key={s.name}
                 href={s.href}
-                target="_blank"
-                rel="noreferrer"
+                {...(s.href.startsWith("mailto:") ? {} : { target: "_blank", rel: "noreferrer" })}
                 aria-label={s.name}
                 title={s.name}
                 className="grid size-7 place-items-center rounded-md text-muted transition hover:-translate-y-px hover:bg-line/60 hover:text-fg"

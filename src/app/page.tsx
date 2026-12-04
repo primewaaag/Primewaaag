@@ -25,7 +25,7 @@ const jsonLd = {
     image: site.avatar,
     url: site.url,
     email: `mailto:${site.email}`,
-    sameAs: socials.map((s) => s.href),
+    sameAs: socials.filter((s) => !s.href.startsWith("mailto:")).map((s) => s.href),
   },
 };
 
