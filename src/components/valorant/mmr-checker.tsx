@@ -3,10 +3,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, History, Info, Loader2, Search, Share2 } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowLeftRight,
+  ArrowRight,
+  Check,
+  ChevronDown,
+  Download,
+  History,
+  Info,
+  Loader2,
+  Search,
+  Share2,
+  X,
+} from "lucide-react";
 import type { GameRow, MmrResult, TeamBoard } from "@/lib/valorant/estimate";
-import { parseRiotId, playerPath } from "@/lib/valorant/riot-id";
-import { isRanked, tierName } from "@/lib/valorant/ranks";
+import { parsePlayerSlug, parseRiotId, playerPath } from "@/lib/valorant/riot-id";
+import { isRanked, tierName, typicalHs } from "@/lib/valorant/ranks";
 
 const RED = "#ff4655";
 const WIN = "var(--accent)";
@@ -14,7 +27,7 @@ const LOSS = "#e5484d";
 
 type State =
   | { kind: "idle" }
-  | { kind: "loading" }
+  | { kind: "loading"; id?: string }
   | { kind: "error"; message: string; status?: number; id?: string }
   | { kind: "done"; data: MmrResult };
 
@@ -41,9 +54,13 @@ function saveRecent(list: Recent[]) {
 }
 
 export function MmrChecker({ initialId }: { initialId?: string }) {
-  const [name, setName] = useState("");
-  const [tag, setTag] = useState("");
-  const [state, setState] = useState<State>({ kind: "idle" });
+  // a player link starts in the loading view straight away, so a reload never flashes the search box
+  const start = parseRiotId(initialId);
+  const [name, setName] = useState(start?.name ?? "");
+  const [tag, setTag] = useState(start?.tag ?? "");
+  const [state, setState] = useState<State>(
+    start ? { kind: "loading", id: `${start.name}#${start.tag}` } : { kind: "idle" },
+  );
   const [recent, setRecent] = useState<Recent[]>([]);
   const busy = useRef(false);
   const tagRef = useRef<HTMLInputElement>(null);
@@ -60,11 +77,14 @@ export function MmrChecker({ initialId }: { initialId?: string }) {
     }
     if (busy.current) return;
     busy.current = true;
-    setState({ kind: "loading" });
-
     const full = `${id.name}#${id.tag}`;
+    setState({ kind: "loading", id: full });
+
     // every result has its own link: /valorant/Name-TAG
-    window.history.replaceState(null, "", playerPath(id.name, id.tag));
+    // (left alone when already there, so a shared link keeps its ?vs= comparison)
+    const path = playerPath(id.name, id.tag);
+    if (decodeURIComponent(window.location.pathname) !== decodeURIComponent(path))
+      window.history.replaceState(null, "", path);
 
     try {
       const res = await fetch(`/api/valorant/mmr?id=${encodeURIComponent(full)}`);
@@ -136,6 +156,7 @@ export function MmrChecker({ initialId }: { initialId?: string }) {
   };
 
   if (state.kind === "done") return <Result data={state.data} onReset={reset} />;
+  if (state.kind === "loading") return <Loading id={state.id} />;
 
   return (
     <div>
@@ -185,33 +206,29 @@ export function MmrChecker({ initialId }: { initialId?: string }) {
         </div>
         <button
           type="submit"
-          disabled={state.kind === "loading"}
           className="inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium text-white transition hover:brightness-110 disabled:opacity-60"
           style={{ background: RED }}
         >
-          {state.kind === "loading" && <Loader2 className="size-4 animate-spin" />}
           Check MMR
         </button>
       </form>
 
-      {state.kind !== "loading" && (
-        <p className="mt-3 text-xs text-muted">
-          Want to see one first?{" "}
-          <button
-            type="button"
-            onClick={() => {
-              setName(OWNER.name);
-              setTag(OWNER.tag);
-              void lookup(`${OWNER.name}#${OWNER.tag}`);
-            }}
-            className="font-medium text-fg underline decoration-line underline-offset-2 hover:decoration-fg"
-          >
-            Check Primewaaag&apos;s MMR
-          </button>
-        </p>
-      )}
+      <p className="mt-3 text-xs text-muted">
+        Want to see one first?{" "}
+        <button
+          type="button"
+          onClick={() => {
+            setName(OWNER.name);
+            setTag(OWNER.tag);
+            void lookup(`${OWNER.name}#${OWNER.tag}`);
+          }}
+          className="font-medium text-fg underline decoration-line underline-offset-2 hover:decoration-fg"
+        >
+          Check Primewaaag&apos;s MMR
+        </button>
+      </p>
 
-      {recent.length > 0 && state.kind !== "loading" && (
+      {recent.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
           <span className="text-muted">Recent</span>
           {recent.map((r) => (
@@ -246,7 +263,6 @@ export function MmrChecker({ initialId }: { initialId?: string }) {
       )}
 
       <div aria-live="polite" className="mt-10">
-        {state.kind === "loading" && <Skeleton />}
         {state.kind === "error" && <ErrorNote state={state} />}
       </div>
     </div>
@@ -279,6 +295,50 @@ function HomeLink() {
   );
 }
 
+// One request does all the work; these steps just say roughly where it is.
+const STEPS = [
+  [0, "Finding the account"],
+  [900, "Reading recent ranked games"],
+  [2200, "Comparing lobby ranks"],
+  [3800, "Working out the hidden MMR"],
+  [7000, "Still going, the data service is slow right now"],
+] as const;
+
+function Loading({ id }: { id?: string }) {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const timers = STEPS.slice(1).map(([at], i) => setTimeout(() => setStep(i + 1), at));
+    return () => timers.forEach(clearTimeout);
+  }, []);
+  return (
+    <div>
+      <HomeLink />
+      <div className="mt-6 flex items-center gap-4 rounded-2xl border border-line px-4 py-5 sm:px-5 sm:py-6">
+        <span className="size-16 shrink-0 animate-pulse rounded-xl bg-line/50" aria-hidden />
+        <div className="min-w-0">
+          <p className="truncate text-2xl font-semibold tracking-tight">
+            {id ? (
+              <>
+                {id.split("#")[0]}
+                <span className="font-normal text-muted">#{id.split("#")[1]}</span>
+              </>
+            ) : (
+              "Looking up"
+            )}
+          </p>
+          <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted" role="status">
+            <Loader2 className="size-3.5 animate-spin" aria-hidden />
+            {STEPS[step][1]}…
+          </p>
+        </div>
+      </div>
+      <div className="mt-8">
+        <Skeleton />
+      </div>
+    </div>
+  );
+}
+
 function Skeleton() {
   return (
     <div className="space-y-4">
@@ -298,6 +358,7 @@ function divisions(diff: number) {
 
 function Result({ data, onReset }: { data: MmrResult; onReset: () => void }) {
   const { player, current, estimate, signals, games, notes, summary, peak, lastAct } = data;
+  const [comparing, setComparing] = useState(false);
 
   return (
     <div>
@@ -305,18 +366,31 @@ function Result({ data, onReset }: { data: MmrResult; onReset: () => void }) {
         <HomeLink />
         <div className="flex items-center gap-2">
           <ShareButton />
+          <ImageButton player={player} />
+          <button
+            type="button"
+            onClick={() => setComparing((c) => !c)}
+            aria-pressed={comparing}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-medium transition hover:border-muted/60 aria-pressed:border-muted/60"
+          >
+            <ArrowLeftRight className="size-3.5" aria-hidden />
+            <span className="sr-only sm:not-sr-only">Compare</span>
+          </button>
           <button
             type="button"
             onClick={onReset}
             className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-medium transition hover:border-muted/60"
           >
             <Search className="size-3.5" aria-hidden />
-            Check another player
+            <span className="sm:hidden">New search</span>
+            <span className="hidden sm:inline">Check another player</span>
           </button>
         </div>
       </div>
 
       <PlayerHeader player={player} />
+
+      <Compare data={data} open={comparing} setOpen={setComparing} />
 
       <SinceLastCheck data={data} />
 
@@ -378,7 +452,9 @@ function Result({ data, onReset }: { data: MmrResult; onReset: () => void }) {
 
       {(peak || lastAct) && <PastRanks peak={peak} lastAct={lastAct} />}
 
-      {summary && <Summary s={summary} maps={data.maps} />}
+      {summary && <Summary s={summary} maps={data.maps} tier={current?.tier} lobbyKd={signals.perf?.lobbyKd} />}
+
+      {data.teammates.length > 0 && <Teammates list={data.teammates} />}
 
       {games.length > 0 && (
         <section className="mt-10">
@@ -569,6 +645,298 @@ function Evidence({ signals, currentElo }: { signals: MmrResult["signals"]; curr
   );
 }
 
+/** "Above lobbies 1.02" style note for a stat; inside `even` it just names the reference. */
+function compareNote(diff: number, even: number, ref: string) {
+  return { text: ref, color: diff > even ? WIN : diff < -even ? LOSS : undefined };
+}
+
+/** Saves the result as an image, or hands it to the share sheet on phones (stories, Discord). */
+function ImageButton({ player }: { player: MmrResult["player"] }) {
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/valorant/card?id=${encodeURIComponent(`${player.name}#${player.tag}`)}`);
+      if (!res.ok) throw new Error(String(res.status));
+      const blob = await res.blob();
+      const name = `${player.name}-${player.tag}-mmr.png`;
+      const file = new File([blob], name, { type: "image/png" });
+      if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file] });
+        } catch {}
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = Object.assign(document.createElement("a"), { href: url, download: name });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      alert("Couldn't make the image right now. Try again in a minute.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={save}
+      disabled={busy}
+      className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-medium transition hover:border-muted/60 disabled:opacity-60"
+    >
+      {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Download className="size-3.5" aria-hidden />}
+      <span className="sr-only sm:not-sr-only">Image</span>
+    </button>
+  );
+}
+
+function Teammates({ list }: { list: MmrResult["teammates"] }) {
+  return (
+    <section className="mt-10">
+      <h2 className="text-sm font-semibold tracking-tight">Often on your team</h2>
+      <p className="mt-0.5 mb-3 text-xs text-muted">Teammates in more than one recent game, likely a duo or stack.</p>
+      <ul className="flex flex-wrap gap-2">
+        {list.map((t) => (
+          <li key={`${t.name}#${t.tag}`}>
+            <Link
+              href={playerPath(t.name, t.tag)}
+              className="inline-flex items-center gap-2 rounded-xl border border-line py-2 pr-3.5 pl-2.5 text-sm transition hover:border-muted/60"
+            >
+              <RankIcon tier={t.tier} size={24} />
+              <span>
+                {t.name}
+                <span className="text-muted">#{t.tag}</span>
+                <span className="block text-xs text-muted">
+                  {t.wins} of {t.games} won together
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+type Other = { kind: "loading"; id: string } | { kind: "error"; message: string } | { kind: "done"; data: MmrResult };
+
+/** Side by side with another player. The pick goes into the link as ?vs=Name-TAG so it can be shared. */
+function Compare({ data, open, setOpen }: { data: MmrResult; open: boolean; setOpen: (o: boolean) => void }) {
+  const [input, setInput] = useState("");
+  const [other, setOther] = useState<Other | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const run = useCallback(async (raw: string) => {
+    const id = parseRiotId(raw);
+    if (!id) return setOther({ kind: "error", message: "Enter a Riot ID like Name#TAG." });
+    const full = `${id.name}#${id.tag}`;
+    setOther({ kind: "loading", id: full });
+    const url = new URL(window.location.href);
+    url.searchParams.set("vs", `${id.name}-${id.tag}`);
+    window.history.replaceState(null, "", url);
+    try {
+      const res = await fetch(`/api/valorant/mmr?id=${encodeURIComponent(full)}`);
+      const body = await res.json().catch(() => null);
+      if (!res.ok) setOther({ kind: "error", message: body?.error ?? "Something went wrong. Try again." });
+      else setOther({ kind: "done", data: body as MmrResult });
+    } catch {
+      setOther({ kind: "error", message: "Couldn't reach the server. Try again." });
+    }
+  }, []);
+
+  // a shared link with ?vs= opens the comparison straight away
+  useEffect(() => {
+    const vs = new URLSearchParams(window.location.search).get("vs");
+    const id = vs ? parsePlayerSlug(vs) : null;
+    if (!id) return;
+    setOpen(true);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the link
+    setInput(`${id.name}#${id.tag}`);
+    void run(`${id.name}#${id.tag}`);
+  }, [run, setOpen]);
+
+  useEffect(() => {
+    if (open && !other) inputRef.current?.focus();
+  }, [open, other]);
+
+  const close = () => {
+    setOpen(false);
+    setOther(null);
+    setInput("");
+    const url = new URL(window.location.href);
+    url.searchParams.delete("vs");
+    window.history.replaceState(null, "", url);
+  };
+
+  if (!open) return null;
+  const picks = data.teammates.slice(0, 3);
+  return (
+    <section className="mt-4 rounded-2xl border border-line p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold tracking-tight">Compare with another player</h2>
+        <button type="button" onClick={close} className="text-muted hover:text-fg" aria-label="Close comparison">
+          <X className="size-4" />
+        </button>
+      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run(input);
+        }}
+        className="mt-3 flex gap-2"
+      >
+        <label className="min-w-0 flex-1">
+          <span className="sr-only">Riot ID to compare with</span>
+          <input
+            ref={inputRef}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Name#TAG"
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={22}
+            className="w-full rounded-lg border border-line bg-card px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-muted/60"
+          />
+        </label>
+        <button
+          type="submit"
+          disabled={other?.kind === "loading"}
+          className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white transition hover:brightness-110 disabled:opacity-60"
+          style={{ background: RED }}
+        >
+          {other?.kind === "loading" && <Loader2 className="size-4 animate-spin" />}
+          Compare
+        </button>
+      </form>
+      {picks.length > 0 && !other && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-muted">Teammates</span>
+          {picks.map((t) => (
+            <button
+              key={`${t.name}#${t.tag}`}
+              type="button"
+              onClick={() => {
+                setInput(`${t.name}#${t.tag}`);
+                void run(`${t.name}#${t.tag}`);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card py-1 pr-2.5 pl-1.5 transition hover:border-muted/60"
+            >
+              <RankIcon tier={t.tier} size={16} />
+              {t.name}
+              <span className="-ml-1.5 text-muted">#{t.tag}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {other?.kind === "error" && <p className="mt-3 text-sm text-muted">{other.message}</p>}
+      {other?.kind === "loading" && <div className="mt-4 h-40 animate-pulse rounded-xl bg-line/30" />}
+      {other?.kind === "done" && <CompareTable a={data} b={other.data} />}
+    </section>
+  );
+}
+
+function CompareTable({ a, b }: { a: MmrResult; b: MmrResult }) {
+  const winRate = (r: MmrResult) => {
+    const s = r.summary;
+    return s && s.wins + s.losses ? Math.round((s.wins / (s.wins + s.losses)) * 100) : undefined;
+  };
+  const rankCell = (t?: { tier: number; name: string } | null) =>
+    t ? (
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+        <RankIcon tier={t.tier} size={20} />
+        {t.name}
+      </span>
+    ) : (
+      "–"
+    );
+  // each row: what to show for each player, and a number to say who is ahead (higher is better)
+  type Row = { label: string; show: (r: MmrResult) => React.ReactNode; score: (r: MmrResult) => number | undefined };
+  const rows: Row[] = [
+    { label: "Rank", show: (r) => rankCell(r.current), score: (r) => r.current?.elo },
+    { label: "Hidden MMR", show: (r) => rankCell(r.estimate), score: (r) => r.estimate?.elo },
+    {
+      label: "Vs their rank",
+      show: (r) => (r.estimate ? percentLabel(r.estimate.percent) : "–"),
+      score: (r) => r.estimate?.percent,
+    },
+    { label: "Win rate", show: (r) => (winRate(r) === undefined ? "–" : `${winRate(r)}%`), score: winRate },
+    { label: "K/D", show: (r) => r.summary?.kd.toFixed(2) ?? "–", score: (r) => r.summary?.kd },
+    { label: "Combat score", show: (r) => r.summary?.acs ?? "–", score: (r) => r.summary?.acs },
+    {
+      label: "Headshots",
+      show: (r) => (r.summary?.hs === undefined ? "–" : `${r.summary.hs}%`),
+      score: (r) => r.summary?.hs,
+    },
+    { label: "Peak", show: (r) => rankCell(r.peak), score: (r) => r.peak?.tier },
+  ];
+  const lead = (row: Row, me: MmrResult, them: MmrResult) => {
+    const x = row.score(me);
+    const y = row.score(them);
+    return x !== undefined && y !== undefined && x > y;
+  };
+
+  const diff = a.estimate && b.estimate ? b.estimate.elo - a.estimate.elo : undefined;
+  const summary =
+    diff === undefined
+      ? undefined
+      : Math.abs(diff) < 35
+        ? "Your hidden MMRs are about the same."
+        : `${diff > 0 ? b.player.name : a.player.name}'s hidden MMR is about ${Math.round(Math.abs(diff) / 10) / 10} divisions higher.`;
+
+  const head = (r: MmrResult, link: boolean) => (
+    <th className="w-[36%] px-2 py-2 text-left align-bottom font-medium">
+      {link ? (
+        <Link href={playerPath(r.player.name, r.player.tag)} className="underline-offset-2 hover:underline">
+          {r.player.name}
+          <span className="font-normal text-muted">#{r.player.tag}</span>
+        </Link>
+      ) : (
+        <>
+          {r.player.name}
+          <span className="font-normal text-muted">#{r.player.tag}</span>
+        </>
+      )}
+    </th>
+  );
+
+  return (
+    <div className="mt-4">
+      {summary && <p className="mb-3 text-[15px]">{summary}</p>}
+      <div className="overflow-x-auto">
+        <table className="w-full text-[13px] sm:text-sm">
+          <thead>
+            <tr className="border-b border-line">
+              <th className="py-2 pr-2 text-left text-xs font-normal text-muted" />
+              {head(a, false)}
+              {head(b, true)}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {rows.map((row) => (
+              <tr key={row.label}>
+                <td className="py-2 pr-2 text-xs text-muted">{row.label}</td>
+                {[
+                  [a, b],
+                  [b, a],
+                ].map(([me, them], i) => (
+                  <td
+                    key={i}
+                    className="px-2 py-2 tabular-nums"
+                    style={lead(row, me, them) ? { color: WIN, fontWeight: 600 } : undefined}
+                  >
+                    {row.show(me)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function ShareButton() {
   const [copied, setCopied] = useState(false);
   const share = async () => {
@@ -629,18 +997,40 @@ function PastRanks({ peak, lastAct }: { peak: MmrResult["peak"]; lastAct: MmrRes
   );
 }
 
-function Summary({ s, maps }: { s: NonNullable<MmrResult["summary"]>; maps: MmrResult["maps"] }) {
+function Summary({
+  s,
+  maps,
+  tier,
+  lobbyKd,
+}: {
+  s: NonNullable<MmrResult["summary"]>;
+  maps: MmrResult["maps"];
+  tier?: number;
+  lobbyKd?: number;
+}) {
   const decided = s.wins + s.losses;
+  const hsAvg = tier === undefined ? undefined : typicalHs(tier);
   const stats = [
     {
       label: "Win rate",
       value: decided ? `${Math.round((s.wins / decided) * 100)}%` : "–",
       sub: `${s.wins}W ${s.losses}L`,
     },
-    { label: "K/D", value: s.kd.toFixed(2) },
+    {
+      label: "K/D",
+      value: s.kd.toFixed(2),
+      note: lobbyKd === undefined ? undefined : compareNote(s.kd - lobbyKd, 0.05, `lobbies ${lobbyKd.toFixed(2)}`),
+    },
     { label: "Combat score", value: String(s.acs), sub: "per round" },
-    { label: "Headshots", value: s.hs === undefined ? "–" : `${s.hs}%` },
-  ];
+    {
+      label: "Headshots",
+      value: s.hs === undefined ? "–" : `${s.hs}%`,
+      note:
+        s.hs === undefined || hsAvg === undefined || tier === undefined
+          ? undefined
+          : compareNote(s.hs - hsAvg, 1.5, `${tierName(tier).split(" ")[0]} avg ~${hsAvg}%`),
+    },
+  ] as { label: string; value: string; sub?: string; note?: { text: string; color?: string } }[];
   return (
     <section className="mt-10">
       <h2 className="mb-3 text-sm font-semibold tracking-tight">Last {s.games} games</h2>
@@ -652,6 +1042,14 @@ function Summary({ s, maps }: { s: NonNullable<MmrResult["summary"]>; maps: MmrR
               {x.value}
               {x.sub && <span className="ml-1.5 text-xs font-normal text-muted">{x.sub}</span>}
             </dd>
+            {x.note && (
+              <dd className="text-xs text-muted">
+                {x.note.color && (
+                  <span style={{ color: x.note.color }}>{x.note.color === WIN ? "Above " : "Below "}</span>
+                )}
+                {x.note.text}
+              </dd>
+            )}
           </div>
         ))}
       </dl>
@@ -847,10 +1245,21 @@ function Team({ t }: { t: TeamBoard }) {
                 <span className="flex min-w-0 items-center gap-2">
                   <AgentIcon src={p.agentIcon} name={p.agent} size={26} />
                   <RankIcon tier={p.tier} size={20} />
-                  <span className="truncate">
-                    <span className={p.you ? "font-medium" : ""}>{p.name || "Hidden player"}</span>
-                    {p.tag && <span className="text-muted">#{p.tag}</span>}
-                  </span>
+                  {!p.you && parseRiotId(`${p.name}#${p.tag}`) ? (
+                    <Link
+                      href={playerPath(p.name, p.tag)}
+                      className="truncate underline-offset-2 hover:underline"
+                      title={`Check ${p.name}#${p.tag}`}
+                    >
+                      {p.name}
+                      <span className="text-muted">#{p.tag}</span>
+                    </Link>
+                  ) : (
+                    <span className="truncate">
+                      <span className={p.you ? "font-medium" : ""}>{p.name || "Hidden player"}</span>
+                      {p.tag && <span className="text-muted">#{p.tag}</span>}
+                    </span>
+                  )}
                 </span>
               </td>
               <td className="py-1 text-right tabular-nums">

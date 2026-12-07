@@ -62,20 +62,18 @@ export async function genericShareImage() {
   const tiers = [5, 8, 11, 14, 17, 20, 23, 26, 27];
   const icons = await Promise.all(tiers.map(icon));
   return new ImageResponse(
-    (
-      <Frame>
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ fontSize: 92, fontWeight: 700, letterSpacing: -3, lineHeight: 1 }}>Is your MMR</div>
-          <div style={{ fontSize: 92, fontWeight: 700, letterSpacing: -3, lineHeight: 1 }}>above your rank?</div>
-        </div>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
-          {icons.map((src, i) => (
-            // eslint-disable-next-line @next/next/no-img-element -- ImageResponse only renders plain img
-            <img key={i} src={src} alt="" width={104} height={104} style={{ marginBottom: i * 14 }} />
-          ))}
-        </div>
-      </Frame>
-    ),
+    <Frame>
+      <div style={{ display: "flex", flexDirection: "column" }}>
+        <div style={{ fontSize: 92, fontWeight: 700, letterSpacing: -3, lineHeight: 1 }}>Is your MMR</div>
+        <div style={{ fontSize: 92, fontWeight: 700, letterSpacing: -3, lineHeight: 1 }}>above your rank?</div>
+      </div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
+        {icons.map((src, i) => (
+          // eslint-disable-next-line @next/next/no-img-element -- ImageResponse only renders plain img
+          <img key={i} src={src} alt="" width={104} height={104} style={{ marginBottom: i * 14 }} />
+        ))}
+      </div>
+    </Frame>,
     shareSize,
   );
 }
@@ -88,31 +86,35 @@ export async function playerShareImage(r: MmrResult) {
   const pct = est ? `${est.percent > 0 ? "+" : est.percent < 0 ? "−" : ""}${Math.abs(est.percent)}%` : "";
 
   return new ImageResponse(
-    (
-      <Frame>
-        <div style={{ display: "flex", fontSize: 56, fontWeight: 700, letterSpacing: -1.5 }}>
-          {r.player.name}
-          <span style={{ color: MUTED, fontWeight: 400 }}>#{r.player.tag}</span>
-        </div>
+    <Frame>
+      <div style={{ display: "flex", fontSize: 56, fontWeight: 700, letterSpacing: -1.5 }}>
+        {r.player.name}
+        <span style={{ color: MUTED, fontWeight: 400 }}>#{r.player.tag}</span>
+      </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 36 }}>
-          <RankBlock src={now} label="Rank" name={r.current.name} />
-          {est && <span style={{ fontSize: 64, color: tone }}>→</span>}
-          {est && <RankBlock src={mmr} label="Hidden MMR" name={est.name} />}
-        </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 36 }}>
+        <RankBlock src={now} label="Rank" name={r.current.name} />
+        {est && <span style={{ fontSize: 64, color: tone }}>→</span>}
+        {est && <RankBlock src={mmr} label="Hidden MMR" name={est.name} />}
+      </div>
 
-        {est ? (
-          <div style={{ display: "flex", alignItems: "baseline", gap: 18 }}>
-            <span style={{ fontSize: 84, fontWeight: 700, color: tone, letterSpacing: -2 }}>{pct}</span>
-            <span style={{ fontSize: 32, color: MUTED }}>
-              {Math.abs(est.diff) < 35 ? "right at their rank" : est.diff > 0 ? "better than their rank" : "below their rank"}
-            </span>
-          </div>
-        ) : (
-          <div style={{ display: "flex", fontSize: 32, color: MUTED }}>Not enough recent ranked games for an estimate</div>
-        )}
-      </Frame>
-    ),
+      {est ? (
+        <div style={{ display: "flex", alignItems: "baseline", gap: 18 }}>
+          <span style={{ fontSize: 84, fontWeight: 700, color: tone, letterSpacing: -2 }}>{pct}</span>
+          <span style={{ fontSize: 32, color: MUTED }}>
+            {Math.abs(est.diff) < 35
+              ? "right at their rank"
+              : est.diff > 0
+                ? "better than their rank"
+                : "below their rank"}
+          </span>
+        </div>
+      ) : (
+        <div style={{ display: "flex", fontSize: 32, color: MUTED }}>
+          Not enough recent ranked games for an estimate
+        </div>
+      )}
+    </Frame>,
     shareSize,
   );
 }

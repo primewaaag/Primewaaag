@@ -59,6 +59,8 @@ export type GameRow = {
 
 export type AgentStat = { name: string; icon?: string; games: number; wins: number };
 export type MapStat = { name: string; games: number; wins: number };
+/** someone who was on your team in more than one of the recent games, most likely a duo or stack */
+export type Teammate = { name: string; tag: string; tier: number; games: number; wins: number };
 
 export type MmrResult = {
   player: { name: string; tag: string; region: string; level: number; card?: string; cardWide?: string };
@@ -98,6 +100,8 @@ export type MmrResult = {
   };
   /** best and worst map over the RR history, only maps played at least twice */
   maps: { best?: MapStat; worst?: MapStat };
+  /** people you played with in two or more of the recent games, most games first, at most three */
+  teammates: Teammate[];
   peak: { tier: number; name: string; season?: string } | null;
   lastAct: { tier: number; name: string; season: string; wins: number; games: number } | null;
   games: GameRow[];
@@ -260,9 +264,7 @@ export function estimateMmr(account: Account, history: RankChange[], matches: Ma
   const notes: string[] = [];
 
   // --- signal 1: lobby rank ---
-  const lobbies = matches
-    .map((m) => lobbyElo(m, account.puuid))
-    .filter((e): e is number => e !== undefined);
+  const lobbies = matches.map((m) => lobbyElo(m, account.puuid)).filter((e): e is number => e !== undefined);
   const lobby = lobbies.length
     ? { elo: Math.round(avg(lobbies)), name: estimateName(avg(lobbies)), games: lobbies.length }
     : null;
@@ -404,7 +406,27 @@ export function estimateMmr(account: Account, history: RankChange[], matches: Ma
     if (rate(worst) < rate(ranked[0])) maps.worst = worst;
   }
 
+  // --- teammates who keep turning up: in 10 solo games the same random teammate twice is rare ---
+  const mates = new Map<string, Teammate>();
+  for (const m of matches) {
+    const me = m.players.find((p) => p.puuid === account.puuid);
+    if (!me) continue;
+    const won = resultFor(m, account.puuid) === "win";
+    for (const p of m.players) {
+      if (p.puuid === account.puuid || p.team !== me.team || !p.name || !p.tag) continue;
+      const t = mates.get(p.puuid) ?? { name: p.name, tag: p.tag, tier: p.tier, games: 0, wins: 0 };
+      t.games++;
+      if (won) t.wins++;
+      mates.set(p.puuid, t);
+    }
+  }
+  const teammates = [...mates.values()]
+    .filter((t) => t.games >= 2)
+    .sort((a, b) => b.games - a.games || b.wins - a.wins)
+    .slice(0, 3);
+
   return {
+    teammates,
     player: {
       name: account.name,
       tag: account.tag,

@@ -36,3 +36,13 @@ export function eloToTier(elo: number) {
   const tier = MIN_TIER + Math.floor(Math.max(0, elo) / 100);
   return Math.min(tier, RADIANT_TIER - 1);
 }
+
+// Rough headshot % for a typical player in each rank family (Iron .. Radiant). Community
+// tracker averages, rounded; good enough to say "above or below most players at your rank".
+const TYPICAL_HS = [12, 14, 16, 18, 20, 22, 24, 26, 28];
+
+/** Typical headshot % at this tier, or undefined for unranked. */
+export function typicalHs(tier: number) {
+  if (!isRanked(tier)) return undefined;
+  return TYPICAL_HS[Math.min(Math.floor((tier - MIN_TIER) / 3), TYPICAL_HS.length - 1)];
+}

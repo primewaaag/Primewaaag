@@ -31,7 +31,8 @@ export const faq: { q: string; a: string }[] = [
 export function ValorantPage({ initialId }: { initialId?: string }) {
   return (
     <main className="px-6 pt-10 pb-12 sm:px-10">
-      <MmrChecker initialId={initialId} />
+      {/* keyed so following a link to another player starts a fresh lookup */}
+      <MmrChecker key={initialId ?? ""} initialId={initialId} />
 
       <section className="dashed-top mt-12 pt-6">
         <h2 className="text-sm font-semibold tracking-tight">Questions</h2>

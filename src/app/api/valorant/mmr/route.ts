@@ -1,27 +1,11 @@
-import { createHash } from "node:crypto";
 import { HenrikError } from "@/lib/valorant/henrik";
 import { lookupPlayer } from "@/lib/valorant/lookup";
+import { limited } from "@/lib/valorant/rate-limit";
 import { parseRiotId } from "@/lib/valorant/riot-id";
 
 // GET /api/valorant/mmr?id=Name%23TAG
 // Public and anonymous: no sign-up, nothing stored. Each address gets a handful of lookups
-// a minute so one visitor can't use up the shared HenrikDev quota for everybody.
-
-const WINDOW = 60 * 1000;
-const LIMIT = 8;
-const hits = new Map<string, number[]>();
-
-function limited(req: Request) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  const id = createHash("sha256").update(ip).digest("hex").slice(0, 16);
-  const now = Date.now();
-  if (hits.size > 5000) for (const [k, t] of hits) if (now - t[t.length - 1] > WINDOW) hits.delete(k);
-  const recent = (hits.get(id) ?? []).filter((t) => now - t < WINDOW);
-  if (recent.length >= LIMIT) return true;
-  recent.push(now);
-  hits.set(id, recent);
-  return false;
-}
+// a minute (see rate-limit.ts) so one visitor can't use up the shared HenrikDev quota for everybody.
 
 const fail = (status: number, error: string) =>
   Response.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
