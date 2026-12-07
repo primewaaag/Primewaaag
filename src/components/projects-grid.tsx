@@ -11,7 +11,7 @@ export function ProjectsGrid() {
       {projects.map((p) => (
         <Link
           key={p.slug}
-          href={`/projects/${p.slug}`}
+          href={p.href ?? `/projects/${p.slug}`}
           className="group overflow-hidden rounded-xl border border-line bg-card transition duration-300 hover:-translate-y-0.5 hover:border-muted/50 hover:shadow-[0_12px_32px_-16px_rgb(0_0_0/0.35)]"
         >
           <div className="overflow-hidden border-b border-line">

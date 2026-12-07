@@ -1,7 +1,8 @@
 import { devicon, iconify, skill, type Skill } from "@/data/skills";
 
 // Projects shown on the home page. Each `slug` needs a matching
-// src/content/projects/<slug>.mdx file for its detail page.
+// src/content/projects/<slug>.mdx file for its detail page, unless the project sets
+// `href`: then the card opens that page (e.g. a tool on this site) and there is no write-up.
 // `stack` reuses the icons from Skills & tools via skill("Name"); add one-offs inline.
 // `image` is optional: drop a screenshot in /public/projects and set the path.
 
@@ -13,6 +14,7 @@ export type Project = {
   stack: Skill[]; // tech stack, shown as icons on the card and chips on the project page
   repo?: string;
   live?: string;
+  href?: string; // open this page instead of /projects/<slug>
   image?: string; // also the fallback when the live preview is unavailable
   livePreview?: boolean; // show a daily-refreshed screenshot of `live`
   accent: string; // used for the placeholder cover when there is no image
@@ -51,5 +53,14 @@ export const projects: Project[] = [
     image: "/projects/printimir.png",
     livePreview: true,
     accent: "#f97316",
+  },
+  {
+    slug: "valorant-mmr",
+    name: "Valorant MMR Checker",
+    tagline: "Free hidden MMR estimate for any Riot ID. No sign-up, no email.",
+    tags: ["Web", "Tool", "Gaming"],
+    stack: [skill("TypeScript"), skill("React"), skill("Next.js"), skill("Tailwind CSS"), skill("Railway")],
+    href: "/valorant",
+    accent: "#ff4655",
   },
 ];
