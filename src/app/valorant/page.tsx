@@ -18,34 +18,39 @@ export default function ValorantPage() {
       </Link>
 
       <h1 className="mt-6 text-2xl font-semibold tracking-tight">Valorant hidden MMR checker</h1>
-      <p className="mt-1.5 mb-6 text-sm text-muted">
-        See whether your hidden MMR is above or below your rank. Free, no sign-up, no email: just your Riot ID.
+      <p className="mt-1.5 mb-6 max-w-prose text-sm text-muted">
+        Find out whether matchmaking rates you above or below your rank. Free, no sign-up, no email.
       </p>
 
       <MmrChecker />
 
-      <section className="dashed-top mt-10 pt-8 text-sm leading-relaxed text-muted">
-        <h2 className="mb-2 text-sm font-semibold tracking-tight text-fg">How it works</h2>
-        <p>
-          Riot never shows your MMR, so this estimates it from two things that give it away. Matchmaking builds lobbies
-          around MMR, so the <span className="text-fg">average rank of the other players</span> in your recent games
-          points straight at it. And when your MMR is above your rank, <span className="text-fg">wins give more RR
-          than losses take</span>; below it, the other way round. Both are blended into one estimate. More recent ranked
-          games mean a more reliable result.
-        </p>
-        <p className="mt-3">
-          It&apos;s an estimate, not Riot&apos;s real number. Data from the{" "}
-          <a href="https://docs.henrikdev.xyz" target="_blank" rel="noreferrer" className="underline hover:text-fg">
-            HenrikDev API
-          </a>
-          ; nothing you enter is stored.
-        </p>
-        <p className="mt-3 text-xs">
-          Primewaaag isn&apos;t endorsed by Riot Games and doesn&apos;t reflect the views or opinions of Riot Games or
-          anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated
-          properties are trademarks or registered trademarks of Riot Games, Inc.
-        </p>
-      </section>
+      <details className="group dashed-top mt-12 pt-6 text-sm leading-relaxed text-muted">
+        <summary className="list-none font-medium text-fg marker:hidden">
+          How the estimate works
+          <span className="ml-1.5 inline-block text-muted transition group-open:rotate-45">+</span>
+        </summary>
+        <div className="mt-3 max-w-prose space-y-3">
+          <p>
+            Riot never shows your MMR, but two things give it away. Matchmaking builds lobbies around MMR, so the
+            average rank of the other players in your recent games points straight at it. And when your MMR is above
+            your rank, wins give more RR than losses take; below it, the other way round. Both are blended into one
+            estimate, and more recent ranked games make it more reliable.
+          </p>
+          <p>
+            It&apos;s an estimate, not Riot&apos;s own number. Data comes from the{" "}
+            <a href="https://docs.henrikdev.xyz" target="_blank" rel="noreferrer" className="underline hover:text-fg">
+              HenrikDev API
+            </a>
+            , and nothing you enter is stored.
+          </p>
+        </div>
+      </details>
+
+      <p className="mt-8 text-[11px] leading-relaxed text-muted/80">
+        Primewaaag isn&apos;t endorsed by Riot Games and doesn&apos;t reflect the views or opinions of Riot Games or
+        anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated
+        properties are trademarks or registered trademarks of Riot Games, Inc.
+      </p>
     </main>
   );
 }

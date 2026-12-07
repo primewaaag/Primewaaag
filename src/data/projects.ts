@@ -61,6 +61,7 @@ export const projects: Project[] = [
     tags: ["Web", "Tool", "Gaming"],
     stack: [skill("TypeScript"), skill("React"), skill("Next.js"), skill("Tailwind CSS"), skill("Railway")],
     href: "/valorant",
+    image: "/projects/valorant-mmr.png",
     accent: "#ff4655",
   },
 ];
