@@ -18,6 +18,9 @@ type State =
   | { kind: "error"; message: string; status?: number; id?: string }
   | { kind: "done"; data: MmrResult };
 
+// the site owner's own account, for the "check Primewaaag's MMR" shortcut
+const OWNER = { name: "CheeksClapper", tag: "74738" };
+
 // recent lookups, kept only in this browser
 const RECENT_KEY = "pw-valorant-recent";
 type Recent = { name: string; tag: string; tier?: number };
@@ -190,6 +193,23 @@ export function MmrChecker({ initialId }: { initialId?: string }) {
           Check MMR
         </button>
       </form>
+
+      {state.kind !== "loading" && (
+        <p className="mt-3 text-xs text-muted">
+          Want to see one first?{" "}
+          <button
+            type="button"
+            onClick={() => {
+              setName(OWNER.name);
+              setTag(OWNER.tag);
+              void lookup(`${OWNER.name}#${OWNER.tag}`);
+            }}
+            className="font-medium text-fg underline decoration-line underline-offset-2 hover:decoration-fg"
+          >
+            Check Primewaaag&apos;s MMR
+          </button>
+        </p>
+      )}
 
       {recent.length > 0 && state.kind !== "loading" && (
         <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
