@@ -60,14 +60,7 @@ export async function GitHubGraph() {
     <div>
       <ContributionGrid weeks={weeks} labels={labels} />
       <div className="mt-2 flex items-center justify-between text-[11px] text-muted">
-        <a
-          href={`https://github.com/${site.githubUser}`}
-          target="_blank"
-          rel="noreferrer"
-          className="hover:text-fg"
-        >
-          {data.total.toLocaleString("en-US")} contributions in the last year
-        </a>
+        <span>{data.total.toLocaleString("en-US")} contributions in the last year</span>
         <div className="flex items-center gap-1">
           Less
           {FILL.map((f) => (
