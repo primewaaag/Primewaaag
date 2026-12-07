@@ -72,6 +72,14 @@ export type RankChange = {
   elo: number;
   map?: string;
   date?: string;
+  season?: string;
+};
+
+/** Peak rank, last act's rank and placement status, from the MMR endpoint. */
+export type RankInfo = {
+  peak?: { tier: number; season?: string };
+  acts: { season: string; tier: number; wins: number; games: number }[]; // oldest first
+  placementsLeft: number;
 };
 
 export type MatchPlayer = {
@@ -120,11 +128,22 @@ export async function getAccount(name: string, tag: string): Promise<Account> {
   };
 }
 
-/** Recent competitive games with the RR each one gave or took, newest first. */
+const HISTORY_SIZE = 30;
+
+/**
+ * Recent competitive games with the RR each one gave or took, newest first.
+ * The stored history goes back further (up to 30 games); the short v1 list is the fallback.
+ */
 export async function getRankHistory(region: string, name: string, tag: string): Promise<RankChange[]> {
-  const d: any = await get(`/valorant/v1/mmr-history/${enc(region)}/${enc(name)}/${enc(tag)}`);
+  let d: any;
+  try {
+    d = await get(`/valorant/v2/stored-mmr-history/${enc(region)}/pc/${enc(name)}/${enc(tag)}`);
+  } catch (e) {
+    if (e instanceof HenrikError && e.status === 429) throw e;
+    d = await get(`/valorant/v1/mmr-history/${enc(region)}/${enc(name)}/${enc(tag)}`);
+  }
   const list: any[] = Array.isArray(d) ? d : Array.isArray(d?.history) ? d.history : [];
-  return list
+  const rows: RankChange[] = list
     .map((h) => {
       const tier = num(h.currenttier ?? h.tier?.id);
       const rr = num(h.ranking_in_tier ?? h.rr);
@@ -132,13 +151,36 @@ export async function getRankHistory(region: string, name: string, tag: string):
         matchId: str(h.match_id) ?? "",
         tier,
         rr,
-        change: num(h.mmr_change_to_last_game ?? h.last_change),
+        change: num(h.mmr_change_to_last_game ?? h.last_mmr_change ?? h.last_change),
         elo: num(h.elo, (tier - 3) * 100 + rr),
         map: str(h.map?.name) ?? str(h.map),
         date: str(h.date) ?? str(h.date_raw && new Date(num(h.date_raw) * 1000).toISOString()),
+        season: str(h.season?.short) ?? str(h.season_id),
       };
     })
     .filter((h) => isRanked(h.tier));
+  // newest first, whatever order the API used
+  if (rows.every((h) => h.date)) rows.sort((a, b) => Date.parse(b.date!) - Date.parse(a.date!));
+  return rows.slice(0, HISTORY_SIZE);
+}
+
+/** Peak rank, past acts and placements. Optional: a failure here just leaves those out. */
+export async function getRankInfo(region: string, name: string, tag: string): Promise<RankInfo> {
+  const d: any = await get(`/valorant/v3/mmr/${enc(region)}/pc/${enc(name)}/${enc(tag)}`);
+  const seasonal: any[] = Array.isArray(d?.seasonal) ? d.seasonal : [];
+  const peakTier = num(d?.peak?.tier?.id);
+  return {
+    peak: isRanked(peakTier) ? { tier: peakTier, season: str(d?.peak?.season?.short) } : undefined,
+    acts: seasonal
+      .map((a) => ({
+        season: str(a.season?.short) ?? "",
+        tier: num(a.end_tier?.id),
+        wins: num(a.wins),
+        games: num(a.games),
+      }))
+      .filter((a) => a.season),
+    placementsLeft: num(d?.current?.games_needed_for_rating),
+  };
 }
 
 /** The last few competitive matches, with every player's rank at the time. */

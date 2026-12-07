@@ -1,18 +1,24 @@
-// Hidden MMR estimate. Riot never shows MMR, so this reads it off two things it does show:
+// Hidden MMR estimate. Riot never shows MMR, so this reads it off three things it does show:
 //
 // 1. Lobby rank. Matchmaking builds lobbies around MMR, not visible rank, so the average
 //    rank of everyone else in your recent games is the most direct look at it.
 // 2. RR swing. When your MMR sits above your rank, wins give more RR than losses take
 //    (+28 / -12); below it, the other way round. Even gains and losses mean they match.
+// 3. Performance. Riot says playing well can raise MMR even in a loss, so out-scoring
+//    your lobbies nudges the estimate up a little (and under-scoring nudges it down).
 //
-// Both are blended into one number on the usual 100-points-per-division scale.
+// They are blended into one number on the usual 100-points-per-division scale.
 
-import type { Account, Match, RankChange } from "./henrik";
+import type { Account, Match, RankChange, RankInfo } from "./henrik";
 import { eloToTier, isRanked, tierName, toElo, RADIANT_TIER } from "./ranks";
 
 const RR_WEIGHT = 8; // elo per RR point of win/loss imbalance
 const RR_CAP = 300; // the RR swing alone never moves the estimate more than 3 divisions
 const NEUTRAL_RR = 20; // a typical even-MMR gain or loss, used when only wins or only losses exist
+const RR_OUTLIER = 50; // bigger swings are penalties or corrections, not normal games
+const PERF_WEIGHT = 1.5; // elo per % of combat score above or below the lobby
+const PERF_CAP = 60; // performance alone moves the estimate at most ~half a division
+const IMMORTAL_TIER = 24;
 
 export type Confidence = "low" | "medium" | "high";
 
@@ -49,6 +55,8 @@ export type GameRow = {
   lobbyName?: string;
 };
 
+export type AgentStat = { name: string; icon?: string; games: number; wins: number };
+
 export type MmrResult = {
   player: { name: string; tag: string; region: string; level: number; card?: string };
   current: { tier: number; name: string; rr: number; elo: number } | null;
@@ -64,12 +72,32 @@ export type MmrResult = {
   signals: {
     lobby: { elo: number; name: string; games: number } | null;
     rr: { avgWin: number; avgLoss: number; wins: number; losses: number; offset: number } | null;
+    /** your combat score vs the rest of the lobby, in % (+14 = 14% more) */
+    perf: { acs: number; kd: number; lobbyKd: number; games: number; offset: number } | null;
   };
+  /** things that make this estimate less reliable than usual, in plain words */
+  notes: string[];
+  /** stats over the detailed recent games */
+  summary: {
+    games: number;
+    wins: number;
+    losses: number;
+    kd: number;
+    acs: number;
+    hs?: number;
+    agents: AgentStat[]; // most played first, at most three
+  } | null;
+  /** rank after each game, oldest first, for the graph */
+  trend: { elo: number; tier: number; change: number; date?: string }[];
+  peak: { tier: number; name: string; season?: string } | null;
+  lastAct: { tier: number; name: string; season: string; wins: number; games: number } | null;
   games: GameRow[];
 };
 
 const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const round1 = (n: number) => Math.round(n * 10) / 10;
+const round2 = (n: number) => Math.round(n * 100) / 100;
+const clamp = (n: number, cap: number) => Math.max(-cap, Math.min(cap, n));
 
 /** Average elo of everyone else in one match, or undefined if nobody else was ranked. */
 function lobbyElo(m: Match, puuid: string) {
@@ -143,11 +171,84 @@ function verdict(diff: number) {
     : `Your MMR is ${amount} below your rank. Expect smaller gains and bigger losses until you win it back.`;
 }
 
-export function estimateMmr(account: Account, history: RankChange[], matches: Match[]): MmrResult {
+/** Your combat score and K/D against everyone else in the same games. */
+function performance(matches: Match[], puuid: string) {
+  const ratios: number[] = [];
+  let myK = 0,
+    myD = 0,
+    otherK = 0,
+    otherD = 0;
+  for (const m of matches) {
+    const me = m.players.find((p) => p.puuid === puuid);
+    const others = m.players.filter((p) => p.puuid !== puuid);
+    if (!me || !others.length) continue;
+    const otherAcs = avg(others.map((p) => p.score));
+    if (otherAcs > 0) ratios.push(me.score / otherAcs);
+    myK += me.kills;
+    myD += me.deaths;
+    otherK += others.reduce((a, p) => a + p.kills, 0);
+    otherD += others.reduce((a, p) => a + p.deaths, 0);
+  }
+  if (!ratios.length) return null;
+  const acs = Math.round((avg(ratios) - 1) * 100);
+  return {
+    acs,
+    kd: round2(myK / Math.max(myD, 1)),
+    lobbyKd: round2(otherK / Math.max(otherD, 1)),
+    games: ratios.length,
+    offset: Math.round(clamp(acs * PERF_WEIGHT, PERF_CAP)),
+  };
+}
+
+function summarize(matches: Match[], puuid: string): MmrResult["summary"] {
+  let wins = 0,
+    losses = 0,
+    k = 0,
+    d = 0,
+    score = 0,
+    rounds = 0,
+    head = 0,
+    hits = 0,
+    games = 0;
+  const agents = new Map<string, AgentStat>();
+  for (const m of matches) {
+    const me = m.players.find((p) => p.puuid === puuid);
+    if (!me) continue;
+    games++;
+    const r = resultFor(m, puuid);
+    if (r === "win") wins++;
+    if (r === "loss") losses++;
+    k += me.kills;
+    d += me.deaths;
+    score += me.score;
+    rounds += Math.max(m.roundsPlayed, 1);
+    head += me.headshots;
+    hits += me.headshots + me.bodyshots + me.legshots;
+    if (me.agent) {
+      const a = agents.get(me.agent) ?? { name: me.agent, icon: me.agentIcon, games: 0, wins: 0 };
+      a.games++;
+      if (r === "win") a.wins++;
+      agents.set(me.agent, a);
+    }
+  }
+  if (!games) return null;
+  return {
+    games,
+    wins,
+    losses,
+    kd: round2(k / Math.max(d, 1)),
+    acs: Math.round(score / Math.max(rounds, 1)),
+    hs: hits ? Math.round((head / hits) * 100) : undefined,
+    agents: [...agents.values()].sort((a, b) => b.games - a.games || b.wins - a.wins).slice(0, 3),
+  };
+}
+
+export function estimateMmr(account: Account, history: RankChange[], matches: Match[], info?: RankInfo): MmrResult {
   const latest = history[0];
   const current = latest
     ? { tier: latest.tier, name: tierName(latest.tier), rr: latest.rr, elo: toElo(latest.tier, latest.rr) }
     : null;
+  const notes: string[] = [];
 
   // --- signal 1: lobby rank ---
   const lobbies = matches
@@ -157,29 +258,35 @@ export function estimateMmr(account: Account, history: RankChange[], matches: Ma
     ? { elo: Math.round(avg(lobbies)), name: estimateName(avg(lobbies)), games: lobbies.length }
     : null;
 
-  // --- signal 2: RR won vs lost ---
-  const wins = history.filter((h) => h.change > 0).map((h) => h.change);
-  const losses = history.filter((h) => h.change < 0).map((h) => -h.change);
+  // --- signal 2: RR won vs lost (penalties and other odd swings left out) ---
+  const normal = history.filter((h) => Math.abs(h.change) <= RR_OUTLIER);
+  const odd = history.length - normal.length;
+  const wins = normal.filter((h) => h.change > 0).map((h) => h.change);
+  const losses = normal.filter((h) => h.change < 0).map((h) => -h.change);
   let rr: MmrResult["signals"]["rr"] = null;
   if (wins.length + losses.length >= 3) {
     const avgWin = wins.length ? avg(wins) : NEUTRAL_RR;
     const avgLoss = losses.length ? avg(losses) : NEUTRAL_RR;
-    const offset = Math.max(-RR_CAP, Math.min(RR_CAP, (avgWin - avgLoss) * RR_WEIGHT));
     rr = {
       avgWin: round1(avgWin),
       avgLoss: round1(avgLoss),
       wins: wins.length,
       losses: losses.length,
-      offset: Math.round(offset),
+      offset: Math.round(clamp((avgWin - avgLoss) * RR_WEIGHT, RR_CAP)),
     };
   }
 
-  // --- blend: the more lobbies we've seen, the more they count ---
+  // --- signal 3: performance against the lobby ---
+  const perf = performance(matches, account.puuid);
+
+  // --- blend: the more lobbies we've seen, the more they count; performance is a nudge ---
   let estimate: MmrResult["estimate"] = null;
   if (current && (lobby || rr)) {
-    const fromRr = current.elo + (rr?.offset ?? 0);
+    // from Immortal up, RR follows the leaderboard more than MMR, so it counts for less there
+    const rrOffset = (rr?.offset ?? 0) * (current.tier >= IMMORTAL_TIER ? 0.5 : 1);
+    const fromRr = current.elo + rrOffset;
     const w = lobby ? (Math.min(lobby.games, 10) / 10) * 0.7 : 0;
-    const elo = Math.round(lobby ? w * lobby.elo + (1 - w) * fromRr : fromRr);
+    const elo = Math.round((lobby ? w * lobby.elo + (1 - w) * fromRr : fromRr) + (perf?.offset ?? 0));
     const games = Math.max(lobby?.games ?? 0, wins.length + losses.length);
     const diff = elo - current.elo;
     estimate = {
@@ -193,6 +300,19 @@ export function estimateMmr(account: Account, history: RankChange[], matches: Ma
       verdict: verdict(diff),
     };
   }
+
+  // --- notes: anything that makes this read less reliable ---
+  if (info?.placementsLeft)
+    notes.push(
+      `Still in placements (${info.placementsLeft} game${info.placementsLeft === 1 ? "" : "s"} left), so the rank isn't settled yet.`,
+    );
+  const counted = wins.length + losses.length;
+  if (current && counted < 5)
+    notes.push(`Only ${counted} recent ranked game${counted === 1 ? "" : "s"} with RR found, so treat this as rough.`);
+  if (current && current.tier >= IMMORTAL_TIER)
+    notes.push("From Immortal up, RR depends on the leaderboard, so the estimate leans on lobby ranks.");
+  if (odd) notes.push(`Left out ${odd} game${odd === 1 ? "" : "s"} with unusual RR swings, like penalties.`);
+  if (!matches.length && current) notes.push("Match details weren't available, so this uses RR changes only.");
 
   // --- per-game rows: matches first (they know map and score), RR from the history ---
   const byId = new Map(history.map((h) => [h.matchId, h]));
@@ -225,11 +345,23 @@ export function estimateMmr(account: Account, history: RankChange[], matches: Ma
         change: h.change,
       }));
 
+  // --- peak and the last finished act ---
+  const peak = info?.peak ? { tier: info.peak.tier, name: tierName(info.peak.tier), season: info.peak.season } : null;
+  const nowSeason = latest?.season?.toLowerCase();
+  const past = (info?.acts ?? []).filter((a) => isRanked(a.tier) && a.season.toLowerCase() !== nowSeason);
+  const prev = nowSeason ? past.at(-1) : (info?.acts ?? []).filter((a) => isRanked(a.tier)).at(-2);
+  const lastAct = prev ? { ...prev, name: tierName(prev.tier) } : null;
+
   return {
     player: { name: account.name, tag: account.tag, region: account.region, level: account.level, card: account.card },
     current,
     estimate,
-    signals: { lobby, rr },
+    signals: { lobby, rr, perf },
+    notes,
+    summary: summarize(matches, account.puuid),
+    trend: [...history].reverse().map((h) => ({ elo: h.elo, tier: h.tier, change: h.change, date: h.date })),
+    peak,
+    lastAct,
     games,
   };
 }

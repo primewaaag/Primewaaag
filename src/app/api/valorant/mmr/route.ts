@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { HenrikError, getAccount, getMatches, getRankHistory } from "@/lib/valorant/henrik";
-import { estimateMmr } from "@/lib/valorant/estimate";
+import { HenrikError } from "@/lib/valorant/henrik";
+import { lookupPlayer } from "@/lib/valorant/lookup";
 import { parseRiotId } from "@/lib/valorant/riot-id";
 
 // GET /api/valorant/mmr?id=Name%23TAG
@@ -32,16 +32,7 @@ export async function GET(req: Request) {
   if (limited(req)) return fail(429, "Slow down a little: try again in a minute.");
 
   try {
-    const account = await getAccount(id.name, id.tag);
-    const [history, matches] = await Promise.all([
-      getRankHistory(account.region, account.name, account.tag),
-      // match details are a bonus: without them the estimate falls back to RR alone
-      getMatches(account.region, account.name, account.tag).catch((e) => {
-        if (e instanceof HenrikError && e.status === 429) throw e;
-        return [];
-      }),
-    ]);
-    return Response.json(estimateMmr(account, history, matches), { headers: { "Cache-Control": "no-store" } });
+    return Response.json(await lookupPlayer(id.name, id.tag), { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     if (e instanceof HenrikError) return fail(e.status, e.message);
     console.error("valorant mmr lookup failed", e);
