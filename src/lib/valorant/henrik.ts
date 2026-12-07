@@ -74,12 +74,28 @@ export type RankChange = {
   date?: string;
 };
 
-export type MatchPlayer = { puuid: string; team: string; tier: number };
+export type MatchPlayer = {
+  puuid: string;
+  name: string;
+  tag: string;
+  team: string;
+  tier: number;
+  agent?: string;
+  agentIcon?: string;
+  score: number; // combat score for the whole match
+  kills: number;
+  deaths: number;
+  assists: number;
+  headshots: number;
+  bodyshots: number;
+  legshots: number;
+};
 
 export type Match = {
   id: string;
   map?: string;
   startedAt?: string;
+  roundsPlayed: number;
   players: MatchPlayer[];
   /** rounds won per team id, and which team won (if any) */
   rounds: Record<string, number>;
@@ -132,16 +148,35 @@ export async function getMatches(region: string, name: string, tag: string): Pro
   return list.map(parseMatch).filter((m): m is Match => !!m);
 }
 
+/** Agent portrait, only ever from valorant-api's media host (the one next.config allows). */
+function agentIcon(p: any) {
+  const url = str(p.assets?.agent?.small);
+  if (url?.startsWith("https://media.valorant-api.com/agents/")) return url;
+  const id = str(p.agent?.id);
+  return id && /^[0-9a-f-]{36}$/i.test(id) ? `https://media.valorant-api.com/agents/${id}/displayicon.png` : undefined;
+}
+
 function parseMatch(m: any): Match | null {
   const id = str(m?.metadata?.matchid) ?? str(m?.metadata?.match_id);
   if (!id) return null;
 
   // v3: players.all_players[] with team "Red"/"Blue"; v4: players[] with team_id
   const rawPlayers: any[] = Array.isArray(m.players) ? m.players : (m.players?.all_players ?? []);
-  const players = rawPlayers.map((p) => ({
+  const players: MatchPlayer[] = rawPlayers.map((p) => ({
     puuid: str(p.puuid) ?? "",
+    name: str(p.name) ?? "",
+    tag: str(p.tag) ?? "",
     team: (str(p.team) ?? str(p.team_id) ?? "").toLowerCase(),
     tier: num(p.currenttier ?? p.tier?.id),
+    agent: str(p.character) ?? str(p.agent?.name),
+    agentIcon: agentIcon(p),
+    score: num(p.stats?.score),
+    kills: num(p.stats?.kills),
+    deaths: num(p.stats?.deaths),
+    assists: num(p.stats?.assists),
+    headshots: num(p.stats?.headshots),
+    bodyshots: num(p.stats?.bodyshots),
+    legshots: num(p.stats?.legshots),
   }));
 
   // v3: teams: { red: { has_won, rounds_won } }; v4: teams: [{ team_id, won, rounds: { won } }]
@@ -160,8 +195,10 @@ function parseMatch(m: any): Match | null {
     }
   }
 
+  const won = Object.values(rounds).reduce((a, b) => a + b, 0);
   return {
     id,
+    roundsPlayed: num(m.metadata?.rounds_played, won),
     map: str(m.metadata?.map?.name) ?? str(m.metadata?.map),
     startedAt:
       str(m.metadata?.started_at) ??

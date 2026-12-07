@@ -16,8 +16,30 @@ const NEUTRAL_RR = 20; // a typical even-MMR gain or loss, used when only wins o
 
 export type Confidence = "low" | "medium" | "high";
 
+export type ScoreLine = {
+  name: string;
+  tag: string;
+  you: boolean;
+  agent?: string;
+  agentIcon?: string;
+  tier: number;
+  kills: number;
+  deaths: number;
+  assists: number;
+  acs: number; // average combat score per round
+  hs?: number; // headshot % of all hits, when there were hits
+};
+
+export type TeamBoard = { id: string; you: boolean; won?: boolean; rounds?: number; players: ScoreLine[] };
+
 export type GameRow = {
   matchId: string;
+  agent?: string;
+  agentIcon?: string;
+  kda?: string;
+  acs?: number;
+  /** both teams, your team first, each sorted by ACS */
+  teams?: TeamBoard[];
   map?: string;
   date?: string;
   result?: "win" | "loss" | "draw";
@@ -35,6 +57,7 @@ export type MmrResult = {
     tier: number;
     name: string;
     diff: number; // estimate minus current, in elo (100 = one division)
+    percent: number; // diff as a share of your rank's place on the ladder (Iron 1 = 0)
     confidence: Confidence;
     verdict: string;
   } | null;
@@ -71,6 +94,38 @@ function scoreFor(m: Match, puuid: string) {
   const mine = m.rounds[me.team];
   const theirs = Object.entries(m.rounds).find(([t]) => t !== me.team)?.[1];
   return mine === undefined || theirs === undefined ? undefined : `${mine}–${theirs}`;
+}
+
+function scoreboard(m: Match, puuid: string): TeamBoard[] | undefined {
+  if (!m.players.length) return undefined;
+  const rounds = Math.max(m.roundsPlayed, 1);
+  const myTeam = m.players.find((p) => p.puuid === puuid)?.team;
+  const ids = [...new Set(m.players.map((p) => p.team))].sort((a, b) => (a === myTeam ? -1 : b === myTeam ? 1 : 0));
+  return ids.map((id) => ({
+    id,
+    you: id === myTeam,
+    won: m.winner ? m.winner === id : undefined,
+    rounds: m.rounds[id],
+    players: m.players
+      .filter((p) => p.team === id)
+      .map((p) => {
+        const hits = p.headshots + p.bodyshots + p.legshots;
+        return {
+          name: p.name,
+          tag: p.tag,
+          you: p.puuid === puuid,
+          agent: p.agent,
+          agentIcon: p.agentIcon,
+          tier: p.tier,
+          kills: p.kills,
+          deaths: p.deaths,
+          assists: p.assists,
+          acs: Math.round(p.score / rounds),
+          hs: hits ? Math.round((p.headshots / hits) * 100) : undefined,
+        };
+      })
+      .sort((a, b) => b.acs - a.acs),
+  }));
 }
 
 /** Display name for an estimated elo; Immortal 3 has no ceiling, so it reads "Immortal 3+". */
@@ -132,6 +187,8 @@ export function estimateMmr(account: Account, history: RankChange[], matches: Ma
       tier: eloToTier(elo),
       name: estimateName(elo),
       diff,
+      // floor of one division so Iron 1 doesn't divide by ~0
+      percent: Math.round((diff / Math.max(current.elo, 100)) * 100),
       confidence: games >= 8 && lobby ? "high" : games >= 4 ? "medium" : "low",
       verdict: verdict(diff),
     };
@@ -142,8 +199,15 @@ export function estimateMmr(account: Account, history: RankChange[], matches: Ma
   const games: GameRow[] = matches.length
     ? matches.map((m) => {
         const l = lobbyElo(m, account.puuid);
+        const board = scoreboard(m, account.puuid);
+        const me = board?.flatMap((t) => t.players).find((p) => p.you);
         return {
           matchId: m.id,
+          agent: me?.agent,
+          agentIcon: me?.agentIcon,
+          kda: me ? `${me.kills}/${me.deaths}/${me.assists}` : undefined,
+          acs: me?.acs,
+          teams: board,
           map: m.map,
           date: m.startedAt,
           result: resultFor(m, account.puuid),

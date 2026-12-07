@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Loader2 } from "lucide-react";
-import type { GameRow, MmrResult } from "@/lib/valorant/estimate";
+import Image from "next/image";
+import { ArrowRight, ChevronDown, Loader2 } from "lucide-react";
+import type { GameRow, MmrResult, TeamBoard } from "@/lib/valorant/estimate";
 import { parseRiotId } from "@/lib/valorant/riot-id";
-import { RANKS, tierFamily } from "@/lib/valorant/ranks";
+import { RANKS, isRanked, tierName } from "@/lib/valorant/ranks";
 
 const RED = "#ff4655";
 const WIN = "var(--accent)";
@@ -22,7 +23,6 @@ const FAMILY_COLOR: Record<string, string> = {
   Immortal: "#d0435f",
   Radiant: "#e8c25a",
 };
-const colorFor = (tier?: number) => FAMILY_COLOR[tier === undefined ? "Unranked" : tierFamily(tier)];
 
 type State =
   | { kind: "idle" }
@@ -164,7 +164,7 @@ function Ladder({ rank, mmr }: { rank: number; mmr?: number }) {
   const lo = Math.min(rank, mmr ?? rank);
   const hi = Math.max(rank, mmr ?? rank);
   return (
-    <div className="pt-6 pb-6" role="img" aria-label="Your rank and estimated MMR on the ladder from Iron to Radiant">
+    <div className="mt-3 pt-6 pb-6" role="img" aria-label="Your rank and estimated MMR on the ladder from Iron to Radiant">
       <div className="relative">
         {/* the ranks: three divisions each, Radiant one slot */}
         <div className="flex h-2 gap-[3px]">
@@ -236,24 +236,30 @@ function Result({ data }: { data: MmrResult }) {
         </p>
       ) : (
         <>
-          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
             <RankName tier={current.tier} name={current.name} />
             {estimate && (
               <>
-                <ArrowRight
-                  className="size-5 shrink-0"
-                  style={{ color: estimate.diff >= 35 ? WIN : estimate.diff <= -35 ? LOSS : "var(--muted)" }}
-                  aria-label={divisions(estimate.diff)}
-                />
+                <ArrowRight className="size-5 shrink-0" style={{ color: tone(estimate.diff) }} aria-hidden />
                 <RankName tier={estimate.tier} name={estimate.name} />
               </>
             )}
           </div>
-          <p className="mt-1.5 text-xs text-muted">
-            {estimate
-              ? `${divisions(estimate.diff)}. ${current.rr} RR now, ${estimate.confidence} confidence.`
-              : `${current.rr} RR now. Not enough recent games for an estimate yet.`}
-          </p>
+
+          {estimate ? (
+            <p className="mt-4 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+              <span className="text-3xl font-semibold tracking-tight tabular-nums" style={{ color: tone(estimate.diff) }}>
+                {percentLabel(estimate.percent)}
+              </span>
+              <span className="text-sm text-muted">
+                {Math.abs(estimate.diff) < 35
+                  ? "right at your rank"
+                  : `${estimate.diff > 0 ? "better" : "lower"} than your rank (${divisions(estimate.diff).toLowerCase()}). ${current.rr} RR now, ${estimate.confidence} confidence.`}
+              </span>
+            </p>
+          ) : (
+            <p className="mt-2 text-xs text-muted">{current.rr} RR now. Not enough recent games for an estimate yet.</p>
+          )}
 
           <Ladder rank={current.elo} mmr={estimate?.elo} />
 
@@ -291,39 +297,148 @@ function Result({ data }: { data: MmrResult }) {
   );
 }
 
+
+function tone(diff: number) {
+  return diff >= 35 ? WIN : diff <= -35 ? LOSS : "var(--muted)";
+}
+
+function percentLabel(p: number) {
+  return `${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p)}%`;
+}
+
+function RankIcon({ tier, size, className = "" }: { tier: number; size: number; className?: string }) {
+  const t = isRanked(tier) ? tier : 0;
+  return (
+    <Image
+      src={`/ranks/${t}.png`}
+      alt={tierName(t)}
+      title={tierName(t)}
+      width={size}
+      height={size}
+      className={`shrink-0 ${className}`}
+    />
+  );
+}
+
+function AgentIcon({ src, name, size }: { src?: string; name?: string; size: number }) {
+  if (!src) return <span className="shrink-0 rounded-md bg-line/60" style={{ width: size, height: size }} aria-hidden />;
+  return (
+    <Image src={src} alt={name ?? "Agent"} title={name} width={size} height={size} className="shrink-0 rounded-md bg-line/40" />
+  );
+}
+
 function RankName({ tier, name }: { tier: number; name: string }) {
   return (
-    <span className="flex items-center gap-2.5 text-2xl font-semibold tracking-tight whitespace-nowrap sm:text-3xl">
-      <span className="size-3 shrink-0 rotate-45 rounded-[2px]" style={{ background: colorFor(tier) }} aria-hidden />
+    <span className="flex items-center gap-2 text-2xl font-semibold tracking-tight whitespace-nowrap sm:text-3xl">
+      <RankIcon tier={tier} size={44} />
       {name}
     </span>
   );
 }
 
+const dateLabel = (d?: string) =>
+  d ? new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : undefined;
+
 function GameItem({ g }: { g: GameRow }) {
+  const [open, setOpen] = useState(false);
   const color = g.result === "win" ? WIN : g.result === "loss" ? LOSS : "var(--muted)";
+  const canOpen = !!g.teams?.length;
+  const date = dateLabel(g.date);
+
   return (
-    <li className="grid grid-cols-[3px_1fr_auto] items-center gap-x-3 py-2.5 text-sm sm:grid-cols-[3px_1fr_9rem_3.5rem]">
-      <span className="h-7 rounded-full" style={{ background: color }} aria-hidden />
-      <span className="min-w-0">
-        <span className="block truncate">{g.map ?? "Unknown map"}</span>
-        <span className="block text-xs text-muted">
-          {g.result ? g.result[0].toUpperCase() + g.result.slice(1) : "No result"}
-          {g.score && ` ${g.score}`}
-          {g.date && `, ${new Date(g.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`}
+    <li>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        disabled={!canOpen}
+        aria-expanded={canOpen ? open : undefined}
+        className="grid w-full grid-cols-[3px_auto_1fr_auto_1rem] items-center gap-x-3 py-2.5 text-left text-sm transition hover:bg-line/25 disabled:cursor-default disabled:hover:bg-transparent sm:grid-cols-[3px_auto_1fr_5.5rem_9rem_3rem_1rem]"
+      >
+        <span className="h-8 rounded-full" style={{ background: color }} aria-hidden />
+        <AgentIcon src={g.agentIcon} name={g.agent} size={32} />
+        <span className="min-w-0">
+          <span className="block truncate">{g.map ?? "Unknown map"}</span>
+          <span className="block text-xs text-muted">
+            {g.result ? g.result[0].toUpperCase() + g.result.slice(1) : "No result"}
+            {g.score && ` ${g.score}`}
+            {date && `, ${date}`}
+          </span>
         </span>
-      </span>
-      <span className="hidden items-center gap-1.5 text-xs text-muted sm:flex">
-        {g.lobbyName && (
-          <>
-            <span className="size-2 rotate-45 rounded-[1px]" style={{ background: colorFor(g.lobbyTier) }} aria-hidden />
-            {g.lobbyName} lobby
-          </>
+        <span className="hidden text-xs tabular-nums sm:block">
+          {g.kda ?? ""}
+          {g.acs !== undefined && <span className="block text-muted">{g.acs} ACS</span>}
+        </span>
+        <span className="hidden items-center gap-1.5 text-xs text-muted sm:flex">
+          {g.lobbyTier !== undefined && (
+            <>
+              <RankIcon tier={g.lobbyTier} size={20} />
+              {g.lobbyName} lobby
+            </>
+          )}
+        </span>
+        <span className="text-right tabular-nums" style={{ color: g.change ? color : "var(--muted)" }}>
+          {g.change === undefined ? "" : `${g.change > 0 ? "+" : ""}${g.change}`}
+        </span>
+        {canOpen ? (
+          <ChevronDown className={`size-4 text-muted transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+        ) : (
+          <span />
         )}
-      </span>
-      <span className="text-right tabular-nums" style={{ color: g.change ? color : "var(--muted)" }}>
-        {g.change === undefined ? "" : `${g.change > 0 ? "+" : ""}${g.change}`}
-      </span>
+      </button>
+
+      {open && g.teams && (
+        <div className="space-y-4 pt-1 pb-5">
+          {g.teams.map((t) => (
+            <Team key={t.id} t={t} />
+          ))}
+        </div>
+      )}
     </li>
+  );
+}
+
+function Team({ t }: { t: TeamBoard }) {
+  const outcome = t.won === undefined ? "" : t.won ? "won" : "lost";
+  return (
+    <div>
+      <p className="mb-1 text-xs text-muted">
+        <span className="font-medium text-fg">{t.you ? "Your team" : "Enemy team"}</span>
+        {outcome && `, ${outcome}`}
+        {t.rounds !== undefined && ` with ${t.rounds} rounds`}
+      </p>
+      <table className="w-full text-sm">
+        <thead className="text-[11px] text-muted">
+          <tr>
+            <th className="py-1 text-left font-normal">Player</th>
+            <th className="w-20 py-1 text-right font-normal">K/D/A</th>
+            <th className="w-12 py-1 text-right font-normal">ACS</th>
+            <th className="hidden w-12 py-1 text-right font-normal sm:table-cell">HS%</th>
+          </tr>
+        </thead>
+        <tbody>
+          {t.players.map((p, i) => (
+            <tr key={`${p.name}#${p.tag}-${i}`} className={p.you ? "bg-line/40" : ""}>
+              <td className="py-1 pr-2">
+                <span className="flex min-w-0 items-center gap-2">
+                  <AgentIcon src={p.agentIcon} name={p.agent} size={26} />
+                  <RankIcon tier={p.tier} size={20} />
+                  <span className="truncate">
+                    <span className={p.you ? "font-medium" : ""}>{p.name || "Hidden player"}</span>
+                    {p.tag && <span className="text-muted">#{p.tag}</span>}
+                  </span>
+                </span>
+              </td>
+              <td className="py-1 text-right tabular-nums">
+                {p.kills}/{p.deaths}/{p.assists}
+              </td>
+              <td className="py-1 text-right tabular-nums">{p.acs}</td>
+              <td className="hidden py-1 text-right text-muted tabular-nums sm:table-cell">
+                {p.hs === undefined ? "–" : `${p.hs}%`}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
