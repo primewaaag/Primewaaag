@@ -99,17 +99,17 @@ export const skillGroups: { label: string; skills: Skill[] }[] = [
 // The short list shown first under Skills & tools; everything else sits behind "Show all".
 export const featuredSkills = [
   "C#",
-  ".NET",
-  "Blazor",
+  "Java",
   "TypeScript",
-  "JavaScript",
+  "HTML",
+  "CSS",
+  ".NET",
   "React",
   "Next.js",
   "Node.js",
   "Tailwind CSS",
   "SQL",
   "Docker",
-  "Stripe",
 ];
 
 export function skill(name: string): Skill {
