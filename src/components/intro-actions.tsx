@@ -10,7 +10,7 @@ import { site } from "@/data/site";
 const base =
   "inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors duration-200";
 
-// the text stays put; only the mail icon turns into a checkmark and back
+// the mail icon turns into a checkmark and the label into "Email copied", then both go back
 const icon =
   "col-start-1 row-start-1 size-3.5 transition-[opacity,transform] duration-200 ease-out-soft motion-reduce:transition-none";
 
@@ -51,7 +51,21 @@ export function IntroActions() {
             className={`${icon} ${copied ? "scale-100 opacity-100" : "scale-50 opacity-0"}`}
           />
         </span>
-        Get in touch
+        {/* both labels share one cell, so the button keeps its width while they swap */}
+        <span className="grid">
+          <span
+            className={`col-start-1 row-start-1 transition-opacity duration-200 ${copied ? "opacity-0" : "opacity-100"}`}
+            aria-hidden={copied}
+          >
+            Get in touch
+          </span>
+          <span
+            className={`col-start-1 row-start-1 transition-opacity duration-200 ${copied ? "opacity-100" : "opacity-0"}`}
+            aria-hidden
+          >
+            Email copied
+          </span>
+        </span>
         <span className="sr-only" aria-live="polite">
           {copied ? "Email address copied" : ""}
         </span>
