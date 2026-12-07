@@ -87,8 +87,6 @@ export type MmrResult = {
     hs?: number;
     agents: AgentStat[]; // most played first, at most three
   } | null;
-  /** rank after each game, oldest first, for the graph */
-  trend: { elo: number; tier: number; change: number; date?: string }[];
   peak: { tier: number; name: string; season?: string } | null;
   lastAct: { tier: number; name: string; season: string; wins: number; games: number } | null;
   games: GameRow[];
@@ -359,7 +357,6 @@ export function estimateMmr(account: Account, history: RankChange[], matches: Ma
     signals: { lobby, rr, perf },
     notes,
     summary: summarize(matches, account.puuid),
-    trend: [...history].reverse().map((h) => ({ elo: h.elo, tier: h.tier, change: h.change, date: h.date })),
     peak,
     lastAct,
     games,

@@ -6,24 +6,11 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Info, Loader2, Search, Share2 } from "lucide-react";
 import type { GameRow, MmrResult, TeamBoard } from "@/lib/valorant/estimate";
 import { parseRiotId, playerPath } from "@/lib/valorant/riot-id";
-import { RANKS, isRanked, tierName } from "@/lib/valorant/ranks";
+import { isRanked, tierName } from "@/lib/valorant/ranks";
 
 const RED = "#ff4655";
 const WIN = "var(--accent)";
 const LOSS = "#e5484d";
-
-const FAMILY_COLOR: Record<string, string> = {
-  Unranked: "#8b8b93",
-  Iron: "#7a7a80",
-  Bronze: "#a5763c",
-  Silver: "#a3adb0",
-  Gold: "#d4a017",
-  Platinum: "#33a3a8",
-  Diamond: "#b26cf0",
-  Ascendant: "#2fa866",
-  Immortal: "#d0435f",
-  Radiant: "#e8c25a",
-};
 
 type State =
   | { kind: "idle" }
@@ -263,72 +250,6 @@ function Skeleton() {
   );
 }
 
-// --- the rank ladder: Iron 1 to Radiant, with rank and MMR marked on it ---
-
-const LADDER_MAX = 2500; // Iron 1 (0) up to the end of the Radiant slot
-const FAMILIES = [...RANKS, "Radiant"] as const;
-const pos = (elo: number) => `${(Math.max(0, Math.min(elo, LADDER_MAX - 1)) / LADDER_MAX) * 100}%`;
-
-function Ladder({ rank, mmr }: { rank: number; mmr?: number }) {
-  const lo = Math.min(rank, mmr ?? rank);
-  const hi = Math.max(rank, mmr ?? rank);
-  return (
-    <div
-      className="mt-3 pt-6 pb-6"
-      role="img"
-      aria-label="Your rank and estimated MMR on the ladder from Iron to Radiant"
-    >
-      <div className="relative">
-        {/* the ranks: three divisions each, Radiant one slot */}
-        <div className="flex h-2 gap-[3px]">
-          {FAMILIES.map((f) => (
-            <div key={f} className="flex gap-px" style={{ flex: f === "Radiant" ? 1 : 3 }}>
-              {Array.from({ length: f === "Radiant" ? 1 : 3 }, (_, i) => (
-                <span key={i} className="flex-1 rounded-[1px] opacity-45" style={{ background: FAMILY_COLOR[f] }} />
-              ))}
-            </div>
-          ))}
-        </div>
-
-        {/* the gap between rank and MMR */}
-        {mmr !== undefined && (
-          <span
-            className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full"
-            style={{
-              left: pos(lo),
-              width: `calc(${pos(hi)} - ${pos(lo)})`,
-              background: RED,
-            }}
-          />
-        )}
-
-        <Marker at={rank} label="Rank" hollow />
-        {mmr !== undefined && <Marker at={mmr} label="MMR" />}
-      </div>
-    </div>
-  );
-}
-
-// "Rank" sits under the bar and "MMR" over it, so the labels never collide
-function Marker({ at, label, hollow }: { at: number; label: string; hollow?: boolean }) {
-  return (
-    <span className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ left: pos(at) }}>
-      <span
-        className="block size-3.5 rounded-full border-2"
-        style={hollow ? { borderColor: "var(--fg)", background: "var(--bg)" } : { borderColor: RED, background: RED }}
-      />
-      <span
-        className={`absolute left-1/2 -translate-x-1/2 text-[11px] whitespace-nowrap ${
-          hollow ? "top-full mt-1.5 text-muted" : "bottom-full mb-1.5 font-medium"
-        }`}
-        style={hollow ? undefined : { color: RED }}
-      >
-        {label}
-      </span>
-    </span>
-  );
-}
-
 function divisions(diff: number) {
   const d = Math.round((Math.abs(diff) / 100) * 10) / 10;
   if (Math.abs(diff) < 35) return "Even";
@@ -336,7 +257,7 @@ function divisions(diff: number) {
 }
 
 function Result({ data, onReset }: { data: MmrResult; onReset: () => void }) {
-  const { player, current, estimate, signals, games, notes, summary, trend, peak, lastAct } = data;
+  const { player, current, estimate, signals, games, notes, summary, peak, lastAct } = data;
 
   return (
     <div>
@@ -378,33 +299,6 @@ function Result({ data, onReset }: { data: MmrResult; onReset: () => void }) {
         </div>
       </header>
 
-      {(peak || lastAct) && (
-        <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-          {peak && (
-            <div className="flex items-center gap-2">
-              <dt className="text-muted">Peak</dt>
-              <dd className="flex items-center gap-1.5">
-                <RankIcon tier={peak.tier} size={22} />
-                {peak.name}
-                {peak.season && <span className="text-xs text-muted uppercase">{peak.season}</span>}
-              </dd>
-            </div>
-          )}
-          {lastAct && (
-            <div className="flex items-center gap-2">
-              <dt className="text-muted">Last act</dt>
-              <dd className="flex items-center gap-1.5">
-                <RankIcon tier={lastAct.tier} size={22} />
-                {lastAct.name}
-                <span className="text-xs text-muted">
-                  {lastAct.wins} wins in {lastAct.games} games
-                </span>
-              </dd>
-            </div>
-          )}
-        </dl>
-      )}
-
       {!current ? (
         <p className="mt-8 text-sm text-muted">
           No recent ranked games on this account. Play a few competitive matches, then check again.
@@ -438,8 +332,6 @@ function Result({ data, onReset }: { data: MmrResult; onReset: () => void }) {
           ) : (
             <p className="mt-2 text-xs text-muted">{current.rr} RR now. Not enough recent games for an estimate yet.</p>
           )}
-
-          <Ladder rank={current.elo} mmr={estimate?.elo} />
 
           {estimate && <p className="mt-6 max-w-prose text-[15px] leading-relaxed">{estimate.verdict}</p>}
 
@@ -489,9 +381,9 @@ function Result({ data, onReset }: { data: MmrResult; onReset: () => void }) {
         </>
       )}
 
-      {summary && <Summary s={summary} />}
+      {(peak || lastAct) && <PastRanks peak={peak} lastAct={lastAct} />}
 
-      {trend.length >= 3 && <RankGraph points={trend} />}
+      {summary && <Summary s={summary} />}
 
       {games.length > 0 && (
         <section className="mt-10">
@@ -531,8 +423,36 @@ function ShareButton() {
       className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-medium transition hover:border-muted/60"
     >
       {copied ? <Check className="size-3.5" aria-hidden /> : <Share2 className="size-3.5" aria-hidden />}
-      {copied ? "Link copied" : "Share"}
+      <span className={copied ? "" : "sr-only sm:not-sr-only"}>{copied ? "Link copied" : "Share"}</span>
     </button>
+  );
+}
+
+/** "e9a3" -> "E9 Act 3"; "v26a4" -> "V26 Act 4"; anything else as given. */
+function actName(season?: string) {
+  const m = season?.toLowerCase().match(/^([ev])(\d+)a(\d+)$/);
+  if (!m) return season?.toUpperCase();
+  return `${m[1].toUpperCase()}${m[2]} Act ${m[3]}`;
+}
+
+function PastRanks({ peak, lastAct }: { peak: MmrResult["peak"]; lastAct: MmrResult["lastAct"] }) {
+  const tiles = [
+    peak && { label: "Peak rank", tier: peak.tier, name: peak.name, when: actName(peak.season) },
+    lastAct && { label: "Last act", tier: lastAct.tier, name: lastAct.name, when: actName(lastAct.season) },
+  ].filter((t) => !!t);
+  return (
+    <section className="mt-10 grid grid-cols-2 gap-3">
+      {tiles.map((t) => (
+        <div key={t.label} className="flex items-center gap-3 rounded-xl border border-line px-3 py-3 sm:gap-3.5 sm:px-4 sm:py-3.5">
+          <RankIcon tier={t.tier} size={48} className="size-10 sm:size-12" />
+          <div className="min-w-0">
+            <p className="text-xs text-muted">{t.label}</p>
+            <p className="text-base font-semibold tracking-tight sm:text-lg">{t.name}</p>
+            {t.when && <p className="text-xs text-muted">{t.when}</p>}
+          </div>
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -577,79 +497,6 @@ function Summary({ s }: { s: NonNullable<MmrResult["summary"]> }) {
           ))}
         </ul>
       )}
-    </section>
-  );
-}
-
-/** Rank after each game: a line over division gridlines, dots green for wins and red for losses. */
-function RankGraph({ points }: { points: MmrResult["trend"] }) {
-  // drawn at the real width, so text and dots keep their size on phones
-  const box = useRef<HTMLDivElement>(null);
-  const [W, setW] = useState(600);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setW(Math.max(260, Math.round(e.contentRect.width))));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const H = W < 480 ? 170 : 160,
-    PAD_L = 8,
-    PAD_R = 78,
-    PAD_Y = 14;
-  const elos = points.map((p) => p.elo);
-  const lo = Math.floor((Math.min(...elos) - 20) / 100) * 100;
-  const hi = Math.ceil((Math.max(...elos) + 20) / 100) * 100;
-  const x = (i: number) => PAD_L + (i / Math.max(points.length - 1, 1)) * (W - PAD_L - PAD_R);
-  const y = (e: number) => PAD_Y + (1 - (e - lo) / Math.max(hi - lo, 1)) * (H - 2 * PAD_Y);
-  const lines: number[] = [];
-  for (let e = lo; e <= hi; e += 100) lines.push(e);
-  const step = Math.ceil(lines.length / 4); // at most ~4 labels
-  const path = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.elo).toFixed(1)}`).join(" ");
-  const first = points[0];
-  const last = points[points.length - 1];
-  const net = last.elo - first.elo;
-
-  return (
-    <section className="mt-10">
-      <h2 className="mb-1 text-sm font-semibold tracking-tight">Rank over the last {points.length} games</h2>
-      <p className="mb-3 text-xs text-muted">
-        {net === 0 ? "No change" : `${net > 0 ? "+" : "−"}${Math.abs(net)} RR`} from {tierName(first.tier)} to{" "}
-        {tierName(last.tier)}
-      </p>
-      <div ref={box}>
-        <svg
-          viewBox={`0 0 ${W} ${H}`}
-          width={W}
-          height={H}
-          className="block max-w-full"
-          role="img"
-          aria-label={`Rank went from ${tierName(first.tier)} to ${tierName(last.tier)} over ${points.length} games`}
-        >
-          {lines.map((e, i) => (
-            <g key={e}>
-              <line x1={PAD_L} x2={W - PAD_R + 8} y1={y(e)} y2={y(e)} stroke="var(--line)" strokeDasharray="3 4" />
-              {i % step === 0 && e < hi && (
-                <text x={W - PAD_R + 14} y={y(e) - 4} fontSize="11" fill="var(--muted)">
-                  {tierName(Math.min(3 + e / 100, 27))}
-                </text>
-              )}
-            </g>
-          ))}
-          <path d={path} fill="none" stroke="var(--fg)" strokeOpacity="0.7" strokeWidth="1.75" strokeLinejoin="round" />
-          {points.map((p, i) => (
-            <circle
-              key={i}
-              cx={x(i)}
-              cy={y(p.elo)}
-              r={i === points.length - 1 ? 4.5 : 2.75}
-              fill={p.change > 0 ? WIN : p.change < 0 ? LOSS : "var(--muted)"}
-            >
-              <title>{`${tierName(p.tier)}, ${p.change > 0 ? "+" : ""}${p.change} RR`}</title>
-            </circle>
-          ))}
-        </svg>
-      </div>
     </section>
   );
 }
