@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { MmrChecker } from "@/components/valorant/mmr-checker";
 
 export const metadata: Metadata = {
@@ -13,15 +11,6 @@ export const metadata: Metadata = {
 export default function ValorantPage() {
   return (
     <main className="px-6 pt-10 pb-12 sm:px-10">
-      <Link href="/" className="inline-flex items-center gap-1 text-xs text-muted hover:text-fg">
-        <ArrowLeft className="size-3.5" /> Home
-      </Link>
-
-      <h1 className="mt-6 text-2xl font-semibold tracking-tight">Valorant hidden MMR checker</h1>
-      <p className="mt-1.5 mb-6 max-w-prose text-sm text-muted">
-        Find out whether matchmaking rates you above or below your rank. Free, no sign-up, no email.
-      </p>
-
       <MmrChecker />
 
       <details className="group dashed-top mt-12 pt-6 text-sm leading-relaxed text-muted">

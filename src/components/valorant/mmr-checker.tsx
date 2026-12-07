@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { ArrowRight, ChevronDown, Loader2 } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, ArrowRight, ChevronDown, Loader2, Search } from "lucide-react";
 import type { GameRow, MmrResult, TeamBoard } from "@/lib/valorant/estimate";
 import { parseRiotId } from "@/lib/valorant/riot-id";
 import { RANKS, isRanked, tierName } from "@/lib/valorant/ranks";
@@ -36,6 +37,7 @@ export function MmrChecker() {
   const [state, setState] = useState<State>({ kind: "idle" });
   const busy = useRef(false);
   const tagRef = useRef<HTMLInputElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
 
   const lookup = useCallback(async (raw: string) => {
     const id = parseRiotId(raw);
@@ -84,8 +86,28 @@ export function MmrChecker() {
     tagRef.current?.focus();
   };
 
+  // back to an empty search box
+  const reset = () => {
+    setState({ kind: "idle" });
+    setName("");
+    setTag("");
+    const url = new URL(window.location.href);
+    url.searchParams.delete("id");
+    window.history.replaceState(null, "", url);
+    window.scrollTo({ top: 0 });
+    requestAnimationFrame(() => nameRef.current?.focus());
+  };
+
+  if (state.kind === "done") return <Result data={state.data} onReset={reset} />;
+
   return (
     <div>
+      <HomeLink />
+      <h1 className="mt-6 text-2xl font-semibold tracking-tight">Valorant hidden MMR checker</h1>
+      <p className="mt-1.5 mb-6 max-w-prose text-sm text-muted">
+        Find out whether matchmaking rates you above or below your rank. Free, no sign-up, no email.
+      </p>
+
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -97,6 +119,7 @@ export function MmrChecker() {
           <label className="min-w-0 flex-1">
             <span className="sr-only">Riot name</span>
             <input
+              ref={nameRef}
               value={name}
               onChange={(e) => onName(e.target.value)}
               placeholder="Riot name"
@@ -137,9 +160,16 @@ export function MmrChecker() {
       <div aria-live="polite" className="mt-10">
         {state.kind === "loading" && <Skeleton />}
         {state.kind === "error" && <p className="text-sm text-muted">{state.message}</p>}
-        {state.kind === "done" && <Result data={state.data} />}
       </div>
     </div>
+  );
+}
+
+function HomeLink() {
+  return (
+    <Link href="/" className="inline-flex items-center gap-1 text-xs text-muted hover:text-fg">
+      <ArrowLeft className="size-3.5" /> Home
+    </Link>
   );
 }
 
@@ -218,17 +248,45 @@ function divisions(diff: number) {
   return `${diff > 0 ? "+" : "−"}${d} ${d === 1 ? "division" : "divisions"}`;
 }
 
-function Result({ data }: { data: MmrResult }) {
+function Result({ data, onReset }: { data: MmrResult; onReset: () => void }) {
   const { player, current, estimate, signals, games } = data;
 
   return (
     <div>
-      <p className="text-sm">
-        <span className="font-medium">{player.name}</span>
-        <span className="text-muted">#{player.tag}</span>
-        <span className="ml-2 text-xs text-muted uppercase">{player.region}</span>
-        <span className="ml-2 text-xs text-muted">Level {player.level}</span>
-      </p>
+      <div className="flex items-center justify-between gap-3">
+        <HomeLink />
+        <button
+          type="button"
+          onClick={onReset}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-medium transition hover:border-muted/60"
+        >
+          <Search className="size-3.5" aria-hidden />
+          Check another player
+        </button>
+      </div>
+
+      <header className="mt-8 flex items-center gap-4">
+        {player.card ? (
+          <Image
+            src={player.card}
+            alt=""
+            width={64}
+            height={64}
+            className="size-16 shrink-0 rounded-xl border border-line bg-line/40 object-cover"
+          />
+        ) : (
+          <span className="size-16 shrink-0 rounded-xl border border-line bg-line/40" aria-hidden />
+        )}
+        <div className="min-w-0">
+          <h1 className="truncate text-2xl font-semibold tracking-tight">
+            {player.name}
+            <span className="font-normal text-muted">#{player.tag}</span>
+          </h1>
+          <p className="mt-0.5 text-sm text-muted">
+            <span className="uppercase">{player.region}</span>, level {player.level}
+          </p>
+        </div>
+      </header>
 
       {!current ? (
         <p className="mt-4 text-sm text-muted">
@@ -236,7 +294,7 @@ function Result({ data }: { data: MmrResult }) {
         </p>
       ) : (
         <>
-          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-2">
             <RankName tier={current.tier} name={current.name} />
             {estimate && (
               <>

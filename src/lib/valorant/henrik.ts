@@ -116,7 +116,7 @@ export async function getAccount(name: string, tag: string): Promise<Account> {
     tag: str(d.tag) ?? tag,
     region: (str(d.region) ?? "eu").toLowerCase(),
     level: num(d.account_level),
-    card: str(d.card) ?? str(d.card?.small),
+    card: playerCard(d.card),
   };
 }
 
@@ -146,6 +146,14 @@ export async function getMatches(region: string, name: string, tag: string): Pro
   const d: any = await get(`/valorant/v3/matches/${enc(region)}/${enc(name)}/${enc(tag)}?mode=competitive&size=10`);
   const list: any[] = Array.isArray(d) ? d : [];
   return list.map(parseMatch).filter((m): m is Match => !!m);
+}
+
+/** Player card art: v2 accounts give the card's id, older answers its image URLs. */
+function playerCard(card: any) {
+  const id = str(card) ?? str(card?.id);
+  if (id && /^[0-9a-f-]{36}$/i.test(id)) return `https://media.valorant-api.com/playercards/${id}/smallart.png`;
+  const url = str(card?.small);
+  return url?.startsWith("https://media.valorant-api.com/playercards/") ? url : undefined;
 }
 
 /** Agent portrait, only ever from valorant-api's media host (the one next.config allows). */

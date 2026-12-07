@@ -49,8 +49,9 @@ const nextConfig: NextConfig = {
     // live project screenshots from Microlink (served from regional hosts like iad.microlink.io)
     remotePatterns: [
       { protocol: "https", hostname: "*.microlink.io" },
-      // Valorant agent portraits for the MMR checker's scoreboards
+      // Valorant agent portraits and player cards for the MMR checker
       { protocol: "https", hostname: "media.valorant-api.com", pathname: "/agents/**" },
+      { protocol: "https", hostname: "media.valorant-api.com", pathname: "/playercards/**" },
     ],
   },
   // one canonical address: www.primewaaag.com -> primewaaag.com (same path)
