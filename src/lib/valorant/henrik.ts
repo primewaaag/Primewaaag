@@ -1,0 +1,173 @@
+// Client for HenrikDev's unofficial Valorant API (https://docs.henrikdev.xyz).
+// Riot only hands Valorant match data to approved production apps, so this is what
+// nearly every public tracker uses. The key lives in HENRIK_API_KEY on the server;
+// visitors never need one.
+//
+// Answers are parsed defensively: the API has had a few response shapes over the
+// years, and a renamed field should give a blank, not a crash.
+
+import { isRanked } from "./ranks";
+
+const BASE = () => (process.env.HENRIK_API_URL || "https://api.henrikdev.xyz").replace(/\/$/, "");
+
+export class HenrikError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+// --- tiny in-memory cache: the same player looked up twice in a few minutes costs nothing ---
+
+const TTL = 5 * 60 * 1000;
+const cache = new Map<string, { at: number; value: unknown }>();
+
+async function get<T>(path: string): Promise<T> {
+  const hit = cache.get(path);
+  if (hit && Date.now() - hit.at < TTL) return hit.value as T;
+
+  const key = process.env.HENRIK_API_KEY;
+  if (!key) throw new HenrikError(503, "The checker isn't set up yet (missing API key).");
+
+  let res: Response;
+  try {
+    res = await fetch(`${BASE()}${path}`, {
+      headers: { Authorization: key, Accept: "application/json" },
+      signal: AbortSignal.timeout(15_000),
+      cache: "no-store",
+    });
+  } catch {
+    throw new HenrikError(502, "Couldn't reach the Valorant data service. Try again in a moment.");
+  }
+
+  if (res.status === 404) throw new HenrikError(404, "No player with that Riot ID was found.");
+  if (res.status === 429) throw new HenrikError(429, "Too many lookups right now. Try again in a minute.");
+  if (res.status === 401 || res.status === 403) throw new HenrikError(503, "The checker's API key was refused.");
+  if (!res.ok) throw new HenrikError(502, `The Valorant data service answered ${res.status}. Try again later.`);
+
+  const body = (await res.json()) as { data?: unknown };
+  const value = body?.data as T;
+
+  if (cache.size > 2000) {
+    const now = Date.now();
+    for (const [k, v] of cache) if (now - v.at > TTL) cache.delete(k);
+  }
+  cache.set(path, { at: Date.now(), value });
+  return value;
+}
+
+const enc = encodeURIComponent;
+
+// --- normalized shapes the rest of the app uses ---
+
+export type Account = { puuid: string; name: string; tag: string; region: string; level: number; card?: string };
+
+export type RankChange = {
+  matchId: string;
+  tier: number;
+  rr: number; // RR inside the tier after the game
+  change: number; // RR won or lost in that game
+  elo: number;
+  map?: string;
+  date?: string;
+};
+
+export type MatchPlayer = { puuid: string; team: string; tier: number };
+
+export type Match = {
+  id: string;
+  map?: string;
+  startedAt?: string;
+  players: MatchPlayer[];
+  /** rounds won per team id, and which team won (if any) */
+  rounds: Record<string, number>;
+  winner?: string;
+};
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- raw API payloads */
+
+const num = (v: any, d = 0) => (typeof v === "number" && Number.isFinite(v) ? v : d);
+const str = (v: any) => (typeof v === "string" ? v : undefined);
+
+export async function getAccount(name: string, tag: string): Promise<Account> {
+  const d: any = await get(`/valorant/v2/account/${enc(name)}/${enc(tag)}`);
+  if (!d?.puuid) throw new HenrikError(404, "No player with that Riot ID was found.");
+  return {
+    puuid: d.puuid,
+    name: str(d.name) ?? name,
+    tag: str(d.tag) ?? tag,
+    region: (str(d.region) ?? "eu").toLowerCase(),
+    level: num(d.account_level),
+    card: str(d.card) ?? str(d.card?.small),
+  };
+}
+
+/** Recent competitive games with the RR each one gave or took, newest first. */
+export async function getRankHistory(region: string, name: string, tag: string): Promise<RankChange[]> {
+  const d: any = await get(`/valorant/v1/mmr-history/${enc(region)}/${enc(name)}/${enc(tag)}`);
+  const list: any[] = Array.isArray(d) ? d : Array.isArray(d?.history) ? d.history : [];
+  return list
+    .map((h) => {
+      const tier = num(h.currenttier ?? h.tier?.id);
+      const rr = num(h.ranking_in_tier ?? h.rr);
+      return {
+        matchId: str(h.match_id) ?? "",
+        tier,
+        rr,
+        change: num(h.mmr_change_to_last_game ?? h.last_change),
+        elo: num(h.elo, (tier - 3) * 100 + rr),
+        map: str(h.map?.name) ?? str(h.map),
+        date: str(h.date) ?? str(h.date_raw && new Date(num(h.date_raw) * 1000).toISOString()),
+      };
+    })
+    .filter((h) => isRanked(h.tier));
+}
+
+/** The last few competitive matches, with every player's rank at the time. */
+export async function getMatches(region: string, name: string, tag: string): Promise<Match[]> {
+  const d: any = await get(`/valorant/v3/matches/${enc(region)}/${enc(name)}/${enc(tag)}?mode=competitive&size=10`);
+  const list: any[] = Array.isArray(d) ? d : [];
+  return list.map(parseMatch).filter((m): m is Match => !!m);
+}
+
+function parseMatch(m: any): Match | null {
+  const id = str(m?.metadata?.matchid) ?? str(m?.metadata?.match_id);
+  if (!id) return null;
+
+  // v3: players.all_players[] with team "Red"/"Blue"; v4: players[] with team_id
+  const rawPlayers: any[] = Array.isArray(m.players) ? m.players : (m.players?.all_players ?? []);
+  const players = rawPlayers.map((p) => ({
+    puuid: str(p.puuid) ?? "",
+    team: (str(p.team) ?? str(p.team_id) ?? "").toLowerCase(),
+    tier: num(p.currenttier ?? p.tier?.id),
+  }));
+
+  // v3: teams: { red: { has_won, rounds_won } }; v4: teams: [{ team_id, won, rounds: { won } }]
+  const rounds: Record<string, number> = {};
+  let winner: string | undefined;
+  if (Array.isArray(m.teams)) {
+    for (const t of m.teams) {
+      const tid = (str(t.team_id) ?? "").toLowerCase();
+      rounds[tid] = num(t.rounds?.won);
+      if (t.won === true) winner = tid;
+    }
+  } else if (m.teams && typeof m.teams === "object") {
+    for (const [tid, t] of Object.entries<any>(m.teams)) {
+      rounds[tid.toLowerCase()] = num(t?.rounds_won);
+      if (t?.has_won === true) winner = tid.toLowerCase();
+    }
+  }
+
+  return {
+    id,
+    map: str(m.metadata?.map?.name) ?? str(m.metadata?.map),
+    startedAt:
+      str(m.metadata?.started_at) ??
+      (m.metadata?.game_start ? new Date(num(m.metadata.game_start) * 1000).toISOString() : undefined),
+    players,
+    rounds,
+    winner,
+  };
+}
