@@ -62,7 +62,15 @@ const enc = encodeURIComponent;
 
 // --- normalized shapes the rest of the app uses ---
 
-export type Account = { puuid: string; name: string; tag: string; region: string; level: number; card?: string };
+export type Account = {
+  puuid: string;
+  name: string;
+  tag: string;
+  region: string;
+  level: number;
+  card?: string;
+  cardWide?: string;
+};
 
 export type RankChange = {
   matchId: string;
@@ -125,6 +133,7 @@ export async function getAccount(name: string, tag: string): Promise<Account> {
     region: (str(d.region) ?? "eu").toLowerCase(),
     level: num(d.account_level),
     card: playerCard(d.card),
+    cardWide: playerCard(d.card, "wide"),
   };
 }
 
@@ -191,10 +200,10 @@ export async function getMatches(region: string, name: string, tag: string): Pro
 }
 
 /** Player card art: v2 accounts give the card's id, older answers its image URLs. */
-function playerCard(card: any) {
+function playerCard(card: any, size: "small" | "wide" = "small") {
   const id = str(card) ?? str(card?.id);
-  if (id && /^[0-9a-f-]{36}$/i.test(id)) return `https://media.valorant-api.com/playercards/${id}/smallart.png`;
-  const url = str(card?.small);
+  if (id && /^[0-9a-f-]{36}$/i.test(id)) return `https://media.valorant-api.com/playercards/${id}/${size}art.png`;
+  const url = str(card?.[size]);
   return url?.startsWith("https://media.valorant-api.com/playercards/") ? url : undefined;
 }
 

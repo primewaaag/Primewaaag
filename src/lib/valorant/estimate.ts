@@ -53,12 +53,15 @@ export type GameRow = {
   change?: number;
   lobbyTier?: number;
   lobbyName?: string;
+  /** top combat score of the whole match, or of your team */
+  mvp?: "match" | "team";
 };
 
 export type AgentStat = { name: string; icon?: string; games: number; wins: number };
+export type MapStat = { name: string; games: number; wins: number };
 
 export type MmrResult = {
-  player: { name: string; tag: string; region: string; level: number; card?: string };
+  player: { name: string; tag: string; region: string; level: number; card?: string; cardWide?: string };
   current: { tier: number; name: string; rr: number; elo: number } | null;
   estimate: {
     elo: number;
@@ -87,6 +90,14 @@ export type MmrResult = {
     hs?: number;
     agents: AgentStat[]; // most played first, at most three
   } | null;
+  /** rank-up outlook from the RR you usually win, and your current run of wins or losses */
+  progress: {
+    winsToRankUp?: number;
+    nextRank?: string;
+    streak?: { kind: "win" | "loss"; count: number };
+  };
+  /** best and worst map over the RR history, only maps played at least twice */
+  maps: { best?: MapStat; worst?: MapStat };
   peak: { tier: number; name: string; season?: string } | null;
   lastAct: { tier: number; name: string; season: string; wins: number; games: number } | null;
   games: GameRow[];
@@ -318,7 +329,11 @@ export function estimateMmr(account: Account, history: RankChange[], matches: Ma
     ? matches.map((m) => {
         const l = lobbyElo(m, account.puuid);
         const board = scoreboard(m, account.puuid);
-        const me = board?.flatMap((t) => t.players).find((p) => p.you);
+        const all = board?.flatMap((t) => t.players) ?? [];
+        const me = all.find((p) => p.you);
+        const myTeam = board?.find((t) => t.you)?.players ?? [];
+        const top = (ps: ScoreLine[]) => ps.length > 1 && me && ps.every((p) => p.you || p.acs < me.acs);
+        const mvp: GameRow["mvp"] = top(all) ? "match" : top(myTeam) ? "team" : undefined;
         return {
           matchId: m.id,
           agent: me?.agent,
@@ -333,6 +348,7 @@ export function estimateMmr(account: Account, history: RankChange[], matches: Ma
           change: byId.get(m.id)?.change,
           lobbyTier: l === undefined ? undefined : eloToTier(l),
           lobbyName: l === undefined ? undefined : estimateName(l),
+          mvp,
         };
       })
     : history.slice(0, 10).map((h) => ({
@@ -350,8 +366,55 @@ export function estimateMmr(account: Account, history: RankChange[], matches: Ma
   const prev = nowSeason ? past.at(-1) : (info?.acts ?? []).filter((a) => isRanked(a.tier)).at(-2);
   const lastAct = prev ? { ...prev, name: tierName(prev.tier) } : null;
 
+  // --- rank-up outlook and streak ---
+  const progress: MmrResult["progress"] = {};
+  // Immortal and up rank by leaderboard thresholds, so "wins to rank up" only means something below it
+  if (current && current.tier < IMMORTAL_TIER && rr && rr.avgWin > 0) {
+    progress.winsToRankUp = Math.max(1, Math.ceil((100 - current.rr) / rr.avgWin));
+    progress.nextRank = tierName(current.tier + 1);
+  }
+  const first = history.find((h) => h.change !== 0);
+  if (first) {
+    const kind = first.change > 0 ? "win" : "loss";
+    let count = 0;
+    for (const h of history) {
+      if (h.change === 0) continue;
+      if ((h.change > 0 ? "win" : "loss") !== kind) break;
+      count++;
+    }
+    if (count >= 2) progress.streak = { kind, count };
+  }
+
+  // --- maps: from the longer RR history (a win gives RR, a loss takes it) ---
+  const byMap = new Map<string, MapStat>();
+  for (const h of history) {
+    if (!h.map || h.change === 0) continue;
+    const m = byMap.get(h.map) ?? { name: h.map, games: 0, wins: 0 };
+    m.games++;
+    if (h.change > 0) m.wins++;
+    byMap.set(h.map, m);
+  }
+  const rate = (m: MapStat) => m.wins / m.games;
+  const played = [...byMap.values()].filter((m) => m.games >= 2);
+  const ranked = played.sort((a, b) => rate(b) - rate(a) || b.games - a.games);
+  const maps: MmrResult["maps"] = {};
+  if (ranked.length >= 2) {
+    maps.best = ranked[0];
+    const worst = ranked[ranked.length - 1];
+    if (rate(worst) < rate(ranked[0])) maps.worst = worst;
+  }
+
   return {
-    player: { name: account.name, tag: account.tag, region: account.region, level: account.level, card: account.card },
+    player: {
+      name: account.name,
+      tag: account.tag,
+      region: account.region,
+      level: account.level,
+      card: account.card,
+      cardWide: account.cardWide,
+    },
+    progress,
+    maps,
     current,
     estimate,
     signals: { lobby, rr, perf },

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Info, Loader2, Search, Share2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, History, Info, Loader2, Search, Share2 } from "lucide-react";
 import type { GameRow, MmrResult, TeamBoard } from "@/lib/valorant/estimate";
 import { parseRiotId, playerPath } from "@/lib/valorant/riot-id";
 import { isRanked, tierName } from "@/lib/valorant/ranks";
@@ -15,7 +15,7 @@ const LOSS = "#e5484d";
 type State =
   | { kind: "idle" }
   | { kind: "loading" }
-  | { kind: "error"; message: string }
+  | { kind: "error"; message: string; status?: number; id?: string }
   | { kind: "done"; data: MmrResult };
 
 // recent lookups, kept only in this browser
@@ -70,6 +70,8 @@ export function MmrChecker({ initialId }: { initialId?: string }) {
         setState({
           kind: "error",
           message: body?.error ?? "Something went wrong. Try again.",
+          status: res.status,
+          id: full,
         });
       else {
         const data = body as MmrResult;
@@ -225,8 +227,26 @@ export function MmrChecker({ initialId }: { initialId?: string }) {
 
       <div aria-live="polite" className="mt-10">
         {state.kind === "loading" && <Skeleton />}
-        {state.kind === "error" && <p className="text-sm text-muted">{state.message}</p>}
+        {state.kind === "error" && <ErrorNote state={state} />}
       </div>
+    </div>
+  );
+}
+
+function ErrorNote({ state }: { state: Extract<State, { kind: "error" }> }) {
+  const notFound = state.status === 404;
+  return (
+    <div className="rounded-xl border border-line px-4 py-4 text-sm">
+      <p className="font-medium">{notFound ? `Couldn't find ${state.id}` : state.message}</p>
+      {notFound ? (
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-muted">
+          <li>Check the spelling. Spaces and special letters count, capitals don&apos;t.</li>
+          <li>The tag is the part after the #, shown under your name in game.</li>
+          <li>Recently renamed? The new name can take a little while to show up.</li>
+        </ul>
+      ) : state.status === 429 ? (
+        <p className="mt-1 text-muted">Wait a minute, then try again.</p>
+      ) : null}
     </div>
   );
 }
@@ -276,7 +296,100 @@ function Result({ data, onReset }: { data: MmrResult; onReset: () => void }) {
         </div>
       </div>
 
-      <header className="mt-8 flex items-center gap-4">
+      <PlayerHeader player={player} />
+
+      <SinceLastCheck data={data} />
+
+      {!current ? (
+        <p className="mt-8 text-sm text-muted">
+          No recent ranked games on this account. Play a few competitive matches, then check again.
+        </p>
+      ) : (
+        <>
+          <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <RankName tier={current.tier} name={current.name} />
+            {estimate && (
+              <>
+                <ArrowRight className="size-5 shrink-0" style={{ color: tone(estimate.diff) }} aria-hidden />
+                <RankName tier={estimate.tier} name={estimate.name} />
+              </>
+            )}
+          </div>
+
+          {estimate ? (
+            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <span
+                className="text-3xl font-semibold tracking-tight tabular-nums"
+                style={{ color: tone(estimate.diff) }}
+              >
+                {percentLabel(estimate.percent)}
+              </span>
+              <span className="text-sm text-muted">
+                {Math.abs(estimate.diff) < 35
+                  ? "right at your rank"
+                  : `${estimate.diff > 0 ? "better" : "lower"} than your rank`}
+              </span>
+              <span className="rounded-full border border-line px-2 py-0.5 text-xs text-muted">
+                {estimate.confidence[0].toUpperCase() + estimate.confidence.slice(1)} confidence
+              </span>
+            </div>
+          ) : (
+            <p className="mt-2 text-xs text-muted">Not enough recent games for an estimate yet.</p>
+          )}
+
+          <Progress current={current} progress={data.progress} />
+
+          {estimate && <p className="mt-6 max-w-prose text-[15px] leading-relaxed">{estimate.verdict}</p>}
+
+          <Evidence signals={signals} currentElo={current.elo} />
+
+          {notes.length > 0 && (
+            <ul className="mt-4 max-w-prose space-y-1 text-xs text-muted">
+              {notes.map((n) => (
+                <li key={n} className="flex gap-1.5">
+                  <Info className="mt-px size-3.5 shrink-0" aria-hidden />
+                  {n}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+
+      {(peak || lastAct) && <PastRanks peak={peak} lastAct={lastAct} />}
+
+      {summary && <Summary s={summary} maps={data.maps} />}
+
+      {games.length > 0 && (
+        <section className="mt-10">
+          <h2 className="mb-2 text-sm font-semibold tracking-tight">Recent ranked games</h2>
+          <ul className="divide-y divide-line">
+            {games.map((g, i) => (
+              <GameItem key={g.matchId || i} g={g} />
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function PlayerHeader({ player }: { player: MmrResult["player"] }) {
+  return (
+    <header className="relative mt-6 overflow-hidden rounded-2xl border border-line">
+      {player.cardWide && (
+        <Image
+          src={player.cardWide}
+          alt=""
+          fill
+          sizes="(max-width: 720px) 100vw, 640px"
+          className="object-cover object-center opacity-60"
+          priority
+        />
+      )}
+      {/* fade the art into the page so the name always reads */}
+      <div className="absolute inset-0 bg-linear-to-r from-bg via-bg/85 to-bg/30" aria-hidden />
+      <div className="relative flex items-center gap-4 px-4 py-5 sm:px-5 sm:py-6">
         {player.card ? (
           <Image
             src={player.card}
@@ -297,105 +410,142 @@ function Result({ data, onReset }: { data: MmrResult; onReset: () => void }) {
             <span className="uppercase">{player.region}</span>, level {player.level}
           </p>
         </div>
-      </header>
+      </div>
+    </header>
+  );
+}
 
-      {!current ? (
-        <p className="mt-8 text-sm text-muted">
-          No recent ranked games on this account. Play a few competitive matches, then check again.
-        </p>
-      ) : (
+// the last result for each player, kept in this browser, for "since your last check"
+const lastKey = (p: MmrResult["player"]) => `pw-valorant-last:${p.name}#${p.tag}`.toLowerCase();
+type LastCheck = { at: number; elo: number; mmr?: number };
+
+function ago(ms: number) {
+  const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+  const min = Math.round(ms / 60000);
+  if (min < 60) return rtf.format(-min, "minute");
+  const h = Math.round(min / 60);
+  if (h < 24) return rtf.format(-h, "hour");
+  return rtf.format(-Math.round(h / 24), "day");
+}
+
+function SinceLastCheck({ data }: { data: MmrResult }) {
+  const [prev, setPrev] = useState<(LastCheck & { when: string }) | null>(null);
+  useEffect(() => {
+    if (!data.current) return;
+    const key = lastKey(data.player);
+    try {
+      const old = JSON.parse(localStorage.getItem(key) ?? "null") as LastCheck | null;
+      // only compare against a check from a while ago, not a reload a minute later
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reading this browser's earlier result
+      if (old && Date.now() - old.at > 15 * 60000) setPrev({ ...old, when: ago(Date.now() - old.at) });
+      if (!old || Date.now() - old.at > 15 * 60000)
+        localStorage.setItem(key, JSON.stringify({ at: Date.now(), elo: data.current.elo, mmr: data.estimate?.elo }));
+    } catch {}
+  }, [data]);
+
+  if (!prev || !data.current) return null;
+  const rr = data.current.elo - prev.elo;
+  const mmr = data.estimate && prev.mmr !== undefined ? data.estimate.elo - prev.mmr : undefined;
+  const mmrText =
+    mmr === undefined
+      ? ""
+      : Math.abs(mmr) < 35
+        ? ", MMR about the same"
+        : `, MMR ${mmr > 0 ? "up" : "down"} ${divisions(mmr).replace(/^[+−]/, "").toLowerCase()}`;
+  return (
+    <p className="mt-4 flex items-center gap-2 text-sm">
+      <History className="size-4 shrink-0 text-muted" aria-hidden />
+      <span>
+        <span className="text-muted">Since your last check {prev.when}: </span>
+        <span style={{ color: rr > 0 ? WIN : rr < 0 ? LOSS : undefined }}>
+          {rr === 0 ? "no RR change" : `${rr > 0 ? "+" : "−"}${Math.abs(rr)} RR`}
+        </span>
+        {mmrText}
+      </span>
+    </p>
+  );
+}
+
+function Progress({
+  current,
+  progress,
+}: {
+  current: NonNullable<MmrResult["current"]>;
+  progress: MmrResult["progress"];
+}) {
+  const parts: React.ReactNode[] = [
+    <span key="rr">
+      {current.rr} RR in {current.name}
+    </span>,
+  ];
+  if (progress.winsToRankUp && progress.nextRank)
+    parts.push(
+      <span key="up">
+        about {progress.winsToRankUp} {progress.winsToRankUp === 1 ? "win" : "wins"} to {progress.nextRank}
+      </span>,
+    );
+  if (progress.streak)
+    parts.push(
+      <span key="streak" style={{ color: progress.streak.kind === "win" ? WIN : LOSS }}>
+        {progress.streak.count}-game {progress.streak.kind} streak
+      </span>,
+    );
+  return <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">{parts}</p>;
+}
+
+type Read = "Above" | "Even" | "Below";
+const readOf = (x: number, even: number): Read => (x > even ? "Above" : x < -even ? "Below" : "Even");
+
+/** The three reasons behind the estimate, each with a one-word read. */
+function Evidence({ signals, currentElo }: { signals: MmrResult["signals"]; currentElo: number }) {
+  const tiles: { label: string; value: React.ReactNode; sub: string; read: Read }[] = [];
+  if (signals.lobby)
+    tiles.push({
+      label: "Lobbies",
+      value: signals.lobby.name,
+      sub: `average of ${signals.lobby.games} games`,
+      read: readOf(signals.lobby.elo - currentElo, 35),
+    });
+  if (signals.rr)
+    tiles.push({
+      label: "RR per game",
+      value: (
         <>
-          <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <RankName tier={current.tier} name={current.name} />
-            {estimate && (
-              <>
-                <ArrowRight className="size-5 shrink-0" style={{ color: tone(estimate.diff) }} aria-hidden />
-                <RankName tier={estimate.tier} name={estimate.name} />
-              </>
-            )}
-          </div>
-
-          {estimate ? (
-            <p className="mt-4 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-              <span
-                className="text-3xl font-semibold tracking-tight tabular-nums"
-                style={{ color: tone(estimate.diff) }}
-              >
-                {percentLabel(estimate.percent)}
-              </span>
-              <span className="text-sm text-muted">
-                {Math.abs(estimate.diff) < 35
-                  ? `right at your rank. ${current.rr} RR now, ${estimate.confidence} confidence.`
-                  : `${estimate.diff > 0 ? "better" : "lower"} than your rank (${divisions(estimate.diff).toLowerCase()}). ${current.rr} RR now, ${estimate.confidence} confidence.`}
-              </span>
-            </p>
-          ) : (
-            <p className="mt-2 text-xs text-muted">{current.rr} RR now. Not enough recent games for an estimate yet.</p>
-          )}
-
-          {estimate && <p className="mt-6 max-w-prose text-[15px] leading-relaxed">{estimate.verdict}</p>}
-
-          {(signals.lobby || signals.rr || signals.perf) && (
-            <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted">
-              {signals.lobby && (
-                <>
-                  Your last {signals.lobby.games} lobbies averaged <span className="text-fg">{signals.lobby.name}</span>
-                  .{" "}
-                </>
-              )}
-              {signals.rr && (
-                <>
-                  Over {signals.rr.wins + signals.rr.losses} games, wins gave{" "}
-                  <span style={{ color: WIN }}>+{signals.rr.avgWin} RR</span> and losses took{" "}
-                  <span style={{ color: LOSS }}>−{signals.rr.avgLoss} RR</span> on average.{" "}
-                </>
-              )}
-              {signals.perf &&
-                (Math.abs(signals.perf.acs) < 3 ? (
-                  <>
-                    You put up about the same combat score as the rest of your lobbies, with a {signals.perf.kd} K/D
-                    against their {signals.perf.lobbyKd}.
-                  </>
-                ) : (
-                  <>
-                    You put up{" "}
-                    <span style={{ color: tone(signals.perf.acs * 3) }}>
-                      {Math.abs(signals.perf.acs)}% {signals.perf.acs > 0 ? "more" : "less"} combat score
-                    </span>{" "}
-                    than the rest of your lobbies, with a {signals.perf.kd} K/D against their {signals.perf.lobbyKd}.
-                  </>
-                ))}
-            </p>
-          )}
-
-          {notes.length > 0 && (
-            <ul className="mt-4 max-w-prose space-y-1 text-xs text-muted">
-              {notes.map((n) => (
-                <li key={n} className="flex gap-1.5">
-                  <Info className="mt-px size-3.5 shrink-0" aria-hidden />
-                  {n}
-                </li>
-              ))}
-            </ul>
-          )}
+          <span style={{ color: WIN }}>+{signals.rr.avgWin}</span>
+          <span className="text-muted"> / </span>
+          <span style={{ color: LOSS }}>−{signals.rr.avgLoss}</span>
         </>
-      )}
-
-      {(peak || lastAct) && <PastRanks peak={peak} lastAct={lastAct} />}
-
-      {summary && <Summary s={summary} />}
-
-      {games.length > 0 && (
-        <section className="mt-10">
-          <h2 className="mb-2 text-sm font-semibold tracking-tight">Recent ranked games</h2>
-          <ul className="divide-y divide-line">
-            {games.map((g, i) => (
-              <GameItem key={g.matchId || i} g={g} />
-            ))}
-          </ul>
-        </section>
-      )}
-    </div>
+      ),
+      sub: `wins / losses over ${signals.rr.wins + signals.rr.losses} games`,
+      read: readOf(signals.rr.avgWin - signals.rr.avgLoss, 3),
+    });
+  if (signals.perf)
+    tiles.push({
+      label: "Performance",
+      value: `${signals.perf.acs > 0 ? "+" : signals.perf.acs < 0 ? "−" : "±"}${Math.abs(signals.perf.acs)}%`,
+      sub: `combat score vs lobby, K/D ${signals.perf.kd}`,
+      read: readOf(signals.perf.acs, 3),
+    });
+  if (!tiles.length) return null;
+  const color = { Above: WIN, Even: "var(--muted)", Below: LOSS };
+  return (
+    <section className="mt-6">
+      <h2 className="sr-only">What the estimate is based on</h2>
+      <dl className="grid gap-3 sm:grid-cols-3">
+        {tiles.map((t) => (
+          <div key={t.label} className="rounded-xl border border-line px-4 py-3">
+            <dt className="flex items-center justify-between text-xs text-muted">
+              {t.label}
+              <span className="font-medium" style={{ color: color[t.read] }}>
+                {t.read}
+              </span>
+            </dt>
+            <dd className="mt-1 text-lg font-semibold tracking-tight tabular-nums">{t.value}</dd>
+            <dd className="text-xs text-muted">{t.sub}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -443,7 +593,10 @@ function PastRanks({ peak, lastAct }: { peak: MmrResult["peak"]; lastAct: MmrRes
   return (
     <section className="mt-10 grid grid-cols-2 gap-3">
       {tiles.map((t) => (
-        <div key={t.label} className="flex items-center gap-3 rounded-xl border border-line px-3 py-3 sm:gap-3.5 sm:px-4 sm:py-3.5">
+        <div
+          key={t.label}
+          className="flex items-center gap-3 rounded-xl border border-line px-3 py-3 sm:gap-3.5 sm:px-4 sm:py-3.5"
+        >
           <RankIcon tier={t.tier} size={48} className="size-10 sm:size-12" />
           <div className="min-w-0">
             <p className="text-xs text-muted">{t.label}</p>
@@ -456,7 +609,7 @@ function PastRanks({ peak, lastAct }: { peak: MmrResult["peak"]; lastAct: MmrRes
   );
 }
 
-function Summary({ s }: { s: NonNullable<MmrResult["summary"]> }) {
+function Summary({ s, maps }: { s: NonNullable<MmrResult["summary"]>; maps: MmrResult["maps"] }) {
   const decided = s.wins + s.losses;
   const stats = [
     {
@@ -483,19 +636,41 @@ function Summary({ s }: { s: NonNullable<MmrResult["summary"]> }) {
         ))}
       </dl>
       {s.agents.length > 0 && (
-        <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+        <div className="mt-3 flex flex-wrap gap-x-6 gap-y-3 text-sm">
           {s.agents.map((a) => (
-            <li key={a.name} className="flex items-center gap-2">
+            <span key={a.name} className="flex items-center gap-2">
               <AgentIcon src={a.icon} name={a.name} size={28} />
               <span>
                 {a.name}
                 <span className="ml-1.5 text-xs text-muted">
-                  {a.games} {a.games === 1 ? "game" : "games"}, {Math.round((a.wins / a.games) * 100)}% won
+                  {a.wins} of {a.games} won
                 </span>
               </span>
-            </li>
+            </span>
           ))}
-        </ul>
+        </div>
+      )}
+      {(maps.best || maps.worst) && (
+        <p className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+          {maps.best && (
+            <span>
+              <span className="text-muted">Best map </span>
+              {maps.best.name}
+              <span className="ml-1.5 text-xs text-muted">
+                {maps.best.wins} of {maps.best.games} won
+              </span>
+            </span>
+          )}
+          {maps.worst && (
+            <span>
+              <span className="text-muted">Worst map </span>
+              {maps.worst.name}
+              <span className="ml-1.5 text-xs text-muted">
+                {maps.worst.wins} of {maps.worst.games} won
+              </span>
+            </span>
+          )}
+        </p>
       )}
     </section>
   );
@@ -573,7 +748,21 @@ function GameItem({ g }: { g: GameRow }) {
         <span className="h-8 rounded-full" style={{ background: color }} aria-hidden />
         <AgentIcon src={g.agentIcon} name={g.agent} size={32} />
         <span className="min-w-0">
-          <span className="block truncate">{g.map ?? "Unknown map"}</span>
+          <span className="flex items-center gap-1.5">
+            <span className="truncate">{g.map ?? "Unknown map"}</span>
+            {g.mvp && (
+              <span
+                className="rounded px-1 py-px text-[10px] font-semibold tracking-wide"
+                style={
+                  g.mvp === "match"
+                    ? { background: "#e8c25a26", color: "#e8c25a" }
+                    : { background: "var(--line)", color: "var(--muted)" }
+                }
+              >
+                {g.mvp === "match" ? "MVP" : "Team MVP"}
+              </span>
+            )}
+          </span>
           <span className="block text-xs text-muted">
             {g.result ? g.result[0].toUpperCase() + g.result.slice(1) : "No result"}
             {g.score && ` ${g.score}`}
