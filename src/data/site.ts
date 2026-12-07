@@ -10,11 +10,12 @@ export const site = {
   email: "primewaaag@gmail.com",
   githubUser: "primewaaag",
   avatar: "https://github.com/primewaaag.png",
+  // plain text for search engines and link previews; the page shows the version in intro.tsx, with links
   bio: [
-    "Hey, I'm Waaag, a developer with a passion for building digital products, exploring new technologies and turning ideas into reality. I value clean code, thoughtful design and creating things that are both useful and enjoyable to use.",
-    "I spend most of my time developing web applications, building tools and experimenting with new projects. I'm always looking for opportunities to learn, improve and challenge myself.",
-    "Outside of development, you'll usually find me gaming, streaming or exploring new ideas for my next project.",
+    "Hey, I'm Waaag. I build web apps and tools, like Printimir, a 3D-printing shop with an instant price calculator, and a free Valorant hidden MMR checker.",
+    "By day I write C# and .NET as a software engineer. After hours I'm gaming and streaming as @primewaaag.",
   ],
+  twitchLogin: "primewaaag",
   supportUrl: "https://www.buymeacoffee.com/primewaaag",
 } as const;
 

@@ -4,6 +4,8 @@ import { BrandIcon } from "@/components/brand-icons";
 import { Toolbar } from "@/components/toolbar";
 import { RotatingTitle } from "@/components/rotating-title";
 import { VisitorCount } from "@/components/visitor-count";
+import { LiveBadge } from "@/components/live-badge";
+import { Suspense } from "react";
 
 export function HeaderCard() {
   return (
@@ -30,24 +32,29 @@ export function HeaderCard() {
 
         <div className="flex min-w-0 flex-1 flex-col gap-1 pt-1">
           <div className="flex items-start justify-between gap-2">
-            <h1 className="text-xl font-semibold tracking-tight">{site.name}</h1>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <h1 className="text-xl font-semibold tracking-tight">{site.name}</h1>
+              <Suspense fallback={null}>
+                <LiveBadge />
+              </Suspense>
+            </div>
             <Toolbar />
           </div>
           <RotatingTitle titles={site.roles} />
           <div className="mt-1.5 flex items-center justify-between gap-3">
             <div className="-ml-1.5 flex flex-wrap items-center gap-0.5">
-            {socials.map((s) => (
-              <a
-                key={s.name}
-                href={s.href}
-                {...(s.href.startsWith("mailto:") ? {} : { target: "_blank", rel: "noreferrer" })}
-                aria-label={s.name}
-                title={s.name}
-                className="grid size-7 place-items-center rounded-md text-muted transition hover:-translate-y-px hover:bg-line/60 hover:text-fg"
-              >
-                <BrandIcon name={s.name} className="size-4" />
-              </a>
-            ))}
+              {socials.map((s) => (
+                <a
+                  key={s.name}
+                  href={s.href}
+                  {...(s.href.startsWith("mailto:") ? {} : { target: "_blank", rel: "noreferrer" })}
+                  aria-label={s.name}
+                  title={s.name}
+                  className="grid size-7 place-items-center rounded-md text-muted transition hover:-translate-y-px hover:bg-line/60 hover:text-fg"
+                >
+                  <BrandIcon name={s.name} className="size-4" />
+                </a>
+              ))}
             </div>
             <VisitorCount />
           </div>

@@ -3,6 +3,8 @@ import { ArrowUpRight } from "lucide-react";
 import { projects } from "@/data/projects";
 import { ProjectCover } from "@/components/project-cover";
 import { TechIcons } from "@/components/tech-chip";
+import { UsageCount } from "@/components/usage-count";
+import { Suspense } from "react";
 
 export function ProjectsGrid() {
   return (
@@ -27,8 +29,13 @@ export function ProjectsGrid() {
               <ArrowUpRight className="size-3.5 text-muted transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-fg" />
             </div>
             <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted">{p.tagline}</p>
-            <div className="mt-3">
+            <div className="mt-3 flex items-center justify-between gap-2">
               <TechIcons stack={p.stack} max={projects.length > 1 ? 8 : 20} />
+              {p.usage && (
+                <Suspense fallback={null}>
+                  <UsageCount />
+                </Suspense>
+              )}
             </div>
           </div>
         </Link>

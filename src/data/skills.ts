@@ -96,6 +96,22 @@ export const skillGroups: { label: string; skills: Skill[] }[] = [
 ];
 
 /** Look up a skill (and its icon) by name, so other sections reuse the same icons. */
+// The short list shown first under Skills & tools; everything else sits behind "Show all".
+export const featuredSkills = [
+  "C#",
+  ".NET",
+  "Blazor",
+  "TypeScript",
+  "JavaScript",
+  "React",
+  "Next.js",
+  "Node.js",
+  "Tailwind CSS",
+  "SQL",
+  "Docker",
+  "Stripe",
+];
+
 export function skill(name: string): Skill {
   for (const g of skillGroups) {
     const s = g.skills.find((x) => x.name === name);

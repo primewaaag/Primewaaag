@@ -1,6 +1,7 @@
 import { HenrikError } from "@/lib/valorant/henrik";
 import { lookupPlayer } from "@/lib/valorant/lookup";
 import { limited } from "@/lib/valorant/rate-limit";
+import { addCount } from "@/lib/counter-store";
 import { parseRiotId } from "@/lib/valorant/riot-id";
 
 // GET /api/valorant/mmr?id=Name%23TAG
@@ -16,7 +17,10 @@ export async function GET(req: Request) {
   if (limited(req)) return fail(429, "Slow down a little: try again in a minute.");
 
   try {
-    return Response.json(await lookupPlayer(id.name, id.tag), { headers: { "Cache-Control": "no-store" } });
+    const result = await lookupPlayer(id.name, id.tag);
+    // a running total of lookups for the project card; nothing about who or which player
+    addCount("valorant-checks").catch(() => {});
+    return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     if (e instanceof HenrikError) return fail(e.status, e.message);
     console.error("valorant mmr lookup failed", e);

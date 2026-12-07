@@ -18,6 +18,7 @@ export type Project = {
   image?: string; // also the fallback when the live preview is unavailable
   livePreview?: boolean; // show a daily-refreshed screenshot of `live`
   accent: string; // used for the placeholder cover when there is no image
+  usage?: "valorant-checks"; // show a live usage count on the card
 };
 
 export const projects: Project[] = [
@@ -61,6 +62,7 @@ export const projects: Project[] = [
     tags: ["Web", "Tool", "Gaming"],
     stack: [skill("TypeScript"), skill("React"), skill("Next.js"), skill("Tailwind CSS"), skill("Railway")],
     href: "/valorant",
+    usage: "valorant-checks",
     image: "/projects/valorant-mmr.png",
     accent: "#ff4655",
   },

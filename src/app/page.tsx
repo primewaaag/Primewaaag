@@ -7,7 +7,7 @@ import { ProjectsGrid } from "@/components/projects-grid";
 import { Journey } from "@/components/journey";
 import { Skills } from "@/components/skills";
 import { Supporters, SupportersSkeleton } from "@/components/support";
-import { QuoteBlock } from "@/components/quote";
+import { Contact } from "@/components/contact";
 import { Reveal } from "@/components/reveal";
 import { site, socials } from "@/data/site";
 
@@ -72,11 +72,8 @@ export default function Home() {
         </Suspense>
       </Section>
 
-      <Section id="quote">
-        <QuoteBlock
-          text="The present is theirs; the future, for which I really worked, is mine."
-          author="Nikola Tesla"
-        />
+      <Section id="contact">
+        <Contact />
       </Section>
     </main>
   );

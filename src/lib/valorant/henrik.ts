@@ -21,7 +21,7 @@ export class HenrikError extends Error {
 
 // --- tiny in-memory cache: the same player looked up twice in a few minutes costs nothing ---
 
-const TTL = 5 * 60 * 1000;
+const TTL = 2 * 60 * 1000; // short, so a game that just ended shows up soon
 const cache = new Map<string, { at: number; value: unknown }>();
 
 async function get<T>(path: string): Promise<T> {
