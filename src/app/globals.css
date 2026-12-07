@@ -115,6 +115,12 @@ body {
   color: #000;
 }
 
+/* the Valorant checker has its own red theme, so selected text follows it there */
+.valorant ::selection {
+  background: #ff4655;
+  color: #000;
+}
+
 /* the content column with dashed guide rails */
 .rail {
   border-left: 1px dashed var(--line);

@@ -30,7 +30,7 @@ export const faq: { q: string; a: string }[] = [
 
 export function ValorantPage({ initialId }: { initialId?: string }) {
   return (
-    <main className="px-6 pt-10 pb-12 sm:px-10">
+    <main className="valorant px-6 pt-10 pb-12 sm:px-10">
       {/* keyed so following a link to another player starts a fresh lookup */}
       <MmrChecker key={initialId ?? ""} initialId={initialId} />
 
