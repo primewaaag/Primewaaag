@@ -9,10 +9,29 @@ export const setupSections: SetupSection[] = [
   {
     title: "PC",
     rows: [
-      { label: "CPU", value: "" },
-      { label: "Graphics card", value: "" },
-      { label: "RAM", value: "" },
-      { label: "Storage", value: "" },
+      { label: "CPU", value: "Intel Core i9-12900K" },
+      {
+        label: "Graphics card",
+        value: "ASUS Dual GeForce RTX 4070 OC White, 12 GB",
+        link: "https://www.amazon.de/dp/B0C1T4NSFB",
+      },
+      {
+        label: "Motherboard",
+        value: "ASUS ROG Strix Z790-A Gaming WiFi D4",
+        link: "https://www.amazon.de/dp/B0BH97W2N4",
+      },
+      {
+        label: "RAM",
+        value: "Crucial Pro 32 GB (2 × 16 GB) DDR4-3200",
+        link: "https://www.amazon.de/dp/B0C29R9LNL",
+      },
+      { label: "Storage", value: "Corsair MP600 2 TB NVMe SSD", link: "https://www.amazon.de/dp/B09P4MQVF7" },
+      {
+        label: "Power supply",
+        value: "ASUS ROG Strix 850G, 850 W Gold, white",
+        link: "https://www.amazon.de/dp/B087TD32FR",
+      },
+      { label: "Case", value: "NZXT H6 Flow, white", link: "https://www.amazon.de/dp/B0C89G9QDK" },
     ],
   },
   {
