@@ -41,7 +41,7 @@ export const setupSections: SetupSection[] = [
       { label: "Mouse", value: "Razer DeathAdder V3 Pro", link: "https://www.amazon.de/dp/B09ZLV2531" },
       { label: "Mousepad", value: "" },
       { label: "Keyboard", value: "Wooting 60HE", link: "https://wooting.io/wooting-60he" },
-      { label: "Headset", value: "Logitech G Pro X", link: "https://www.amazon.de/dp/B07TLX61W7" },
+      { label: "Headset", value: "Logitech G Pro X Wireless", link: "https://www.amazon.de/dp/B07W5JKB8Z" },
       { label: "Microphone", value: "" },
     ],
   },
