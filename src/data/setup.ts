@@ -38,10 +38,10 @@ export const setupSections: SetupSection[] = [
     title: "Peripherals",
     rows: [
       { label: "Monitor", value: "" },
-      { label: "Mouse", value: "" },
+      { label: "Mouse", value: "Razer DeathAdder V3 Pro", link: "https://www.amazon.de/dp/B09ZLV2531" },
       { label: "Mousepad", value: "" },
-      { label: "Keyboard", value: "" },
-      { label: "Headset", value: "" },
+      { label: "Keyboard", value: "Wooting 60HE", link: "https://wooting.io/wooting-60he" },
+      { label: "Headset", value: "Logitech G Pro X", link: "https://www.amazon.de/dp/B07TLX61W7" },
       { label: "Microphone", value: "" },
     ],
   },
