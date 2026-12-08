@@ -9,7 +9,7 @@ export const setupSections: SetupSection[] = [
   {
     title: "PC",
     rows: [
-      { label: "CPU", value: "Intel Core i9-12900K" },
+      { label: "CPU", value: "Intel Core i9-12900K", link: "https://www.amazon.de/dp/B09FXDLX95" },
       {
         label: "Graphics card",
         value: "ASUS Dual GeForce RTX 4070 OC White, 12 GB",
