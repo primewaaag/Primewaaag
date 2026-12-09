@@ -8,6 +8,10 @@
 //    your lobbies nudges the estimate up a little (and under-scoring nudges it down).
 //
 // They are blended into one number on the usual 100-points-per-division scale.
+//
+// MMR moves as you play, so newer games count more than older ones, games from an earlier
+// act are left out (MMR is partly reset between acts), and a lobby is skipped when you
+// queued with someone far above or below you, since the party's MMR set that lobby.
 
 import type { Account, Match, RankChange, RankInfo } from "./henrik";
 import { eloToTier, isRanked, tierName, toElo, RADIANT_TIER } from "./ranks";
@@ -19,6 +23,10 @@ const RR_OUTLIER = 50; // bigger swings are penalties or corrections, not normal
 const PERF_WEIGHT = 1.5; // elo per % of combat score above or below the lobby
 const PERF_CAP = 60; // performance alone moves the estimate at most ~half a division
 const IMMORTAL_TIER = 24;
+const DECAY = 0.9; // each game counts 10% less than the one after it
+const LOBBY_FULL = 15; // lobbies reach their full weight in the blend at this many games
+const PARTY_GAP = 300; // a party member a full rank (3 divisions) away skews the lobby
+const MIN_ACT_GAMES = 3; // fewer games this act than this, and older acts are used after all
 
 export type Confidence = "low" | "medium" | "high";
 
@@ -111,12 +119,56 @@ const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const clamp = (n: number, cap: number) => Math.max(-cap, Math.min(cap, n));
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+type Weighted = { v: number; w: number };
+/** weight of the i-th newest game */
+const recency = (i: number) => DECAY ** i;
+const wavg = (xs: Weighted[]) => xs.reduce((a, x) => a + x.v * x.w, 0) / xs.reduce((a, x) => a + x.w, 0);
+/** The value that half the weight sits at or below: one odd lobby can't drag it like a mean. */
+function wmedian(xs: Weighted[]) {
+  const sorted = [...xs].sort((a, b) => a.v - b.v);
+  const half = sorted.reduce((a, x) => a + x.w, 0) / 2;
+  let acc = 0;
+  for (const x of sorted) {
+    acc += x.w;
+    if (acc >= half) return x.v;
+  }
+  return sorted[sorted.length - 1].v;
+}
 
 /** Average elo of everyone else in one match, or undefined if nobody else was ranked. */
 function lobbyElo(m: Match, puuid: string) {
   const others = m.players.filter((p) => p.puuid !== puuid && isRanked(p.tier));
   if (!others.length) return undefined;
   return avg(others.map((p) => toElo(p.tier, 50))); // mid-division: we don't know their RR
+}
+
+/** True when you queued with someone a full rank or more above or below you. */
+function skewedParty(m: Match, puuid: string, fallbackTier?: number) {
+  const me = m.players.find((p) => p.puuid === puuid);
+  if (!me?.party) return false;
+  const myTier = isRanked(me.tier) ? me.tier : fallbackTier;
+  if (myTier === undefined || !isRanked(myTier)) return false;
+  return m.players.some(
+    (p) =>
+      p.puuid !== puuid &&
+      p.party === me.party &&
+      isRanked(p.tier) &&
+      Math.abs(toElo(p.tier, 50) - toElo(myTier, 50)) >= PARTY_GAP,
+  );
+}
+
+/**
+ * When the act changed inside the fetched games: the time of the last game of the previous
+ * act, so anything at or before it can be left out. Undefined when it can't be told.
+ */
+function actCutoff(history: RankChange[]) {
+  const now = history[0]?.season;
+  if (!now) return undefined;
+  const prev = history.find((h) => h.season && h.season !== now);
+  const t = prev?.date ? Date.parse(prev.date) : NaN;
+  return Number.isFinite(t) ? t : undefined;
 }
 
 function resultFor(m: Match, puuid: string): GameRow["result"] {
@@ -186,7 +238,7 @@ function verdict(diff: number) {
 
 /** Your combat score and K/D against everyone else in the same games. */
 function performance(matches: Match[], puuid: string) {
-  const ratios: number[] = [];
+  const ratios: Weighted[] = [];
   let myK = 0,
     myD = 0,
     otherK = 0,
@@ -196,14 +248,14 @@ function performance(matches: Match[], puuid: string) {
     const others = m.players.filter((p) => p.puuid !== puuid);
     if (!me || !others.length) continue;
     const otherAcs = avg(others.map((p) => p.score));
-    if (otherAcs > 0) ratios.push(me.score / otherAcs);
+    if (otherAcs > 0) ratios.push({ v: me.score / otherAcs, w: recency(ratios.length) });
     myK += me.kills;
     myD += me.deaths;
     otherK += others.reduce((a, p) => a + p.kills, 0);
     otherD += others.reduce((a, p) => a + p.deaths, 0);
   }
   if (!ratios.length) return null;
-  const acs = Math.round((avg(ratios) - 1) * 100);
+  const acs = Math.round((wavg(ratios) - 1) * 100);
   return {
     acs,
     kd: round2(myK / Math.max(myD, 1)),
@@ -263,21 +315,45 @@ export function estimateMmr(account: Account, history: RankChange[], matches: Ma
     : null;
   const notes: string[] = [];
 
-  // --- signal 1: lobby rank ---
-  const lobbies = matches.map((m) => lobbyElo(m, account.puuid)).filter((e): e is number => e !== undefined);
-  const lobby = lobbies.length
-    ? { elo: Math.round(avg(lobbies)), name: estimateName(avg(lobbies)), games: lobbies.length }
-    : null;
+  // --- this act only: MMR is partly reset between acts ---
+  const cutoff = actCutoff(history);
+  const season = latest?.season;
+  let actHistory = season ? history.filter((h) => !h.season || h.season === season) : history;
+  let actMatches =
+    cutoff === undefined ? matches : matches.filter((m) => !m.startedAt || Date.parse(m.startedAt) > cutoff);
+  const rrGames = (hs: RankChange[]) => hs.filter((h) => h.change !== 0).length;
+  if (rrGames(actHistory) < MIN_ACT_GAMES) actHistory = history;
+  if (actMatches.length < MIN_ACT_GAMES) actMatches = matches;
+  const oldGames = Math.max(history.length - actHistory.length, matches.length - actMatches.length);
+  const mixedActs = actHistory === history && history.length > 0 && season !== undefined && history.some((h) => h.season && h.season !== season);
 
-  // --- signal 2: RR won vs lost (penalties and other odd swings left out) ---
-  const normal = history.filter((h) => Math.abs(h.change) <= RR_OUTLIER);
-  const odd = history.length - normal.length;
-  const wins = normal.filter((h) => h.change > 0).map((h) => h.change);
-  const losses = normal.filter((h) => h.change < 0).map((h) => -h.change);
+  // --- signal 1: lobby rank (weighted median; lobbies set by a far higher or lower party skipped) ---
+  const solo = actMatches.filter((m) => !skewedParty(m, account.puuid, current?.tier));
+  const skipped = solo.length ? actMatches.length - solo.length : 0;
+  const lobbyMatches = solo.length ? solo : actMatches;
+  const lobbies = lobbyMatches
+    .map((m) => lobbyElo(m, account.puuid))
+    .filter((e): e is number => e !== undefined)
+    .map((v, i) => ({ v, w: recency(i) }));
+  const lobbyValue = lobbies.length ? wmedian(lobbies) : undefined;
+  const lobby =
+    lobbyValue !== undefined
+      ? { elo: Math.round(lobbyValue), name: estimateName(lobbyValue), games: lobbies.length }
+      : null;
+
+  // --- signal 2: RR won vs lost, newer games counting more (penalties and other odd swings left out) ---
+  const normal = actHistory.filter((h) => Math.abs(h.change) <= RR_OUTLIER);
+  const odd = actHistory.length - normal.length;
+  const wins: Weighted[] = [];
+  const losses: Weighted[] = [];
+  normal.forEach((h, i) => {
+    if (h.change > 0) wins.push({ v: h.change, w: recency(i) });
+    if (h.change < 0) losses.push({ v: -h.change, w: recency(i) });
+  });
   let rr: MmrResult["signals"]["rr"] = null;
   if (wins.length + losses.length >= 3) {
-    const avgWin = wins.length ? avg(wins) : NEUTRAL_RR;
-    const avgLoss = losses.length ? avg(losses) : NEUTRAL_RR;
+    const avgWin = wins.length ? wavg(wins) : NEUTRAL_RR;
+    const avgLoss = losses.length ? wavg(losses) : NEUTRAL_RR;
     rr = {
       avgWin: round1(avgWin),
       avgLoss: round1(avgLoss),
@@ -288,7 +364,7 @@ export function estimateMmr(account: Account, history: RankChange[], matches: Ma
   }
 
   // --- signal 3: performance against the lobby ---
-  const perf = performance(matches, account.puuid);
+  const perf = performance(actMatches, account.puuid);
 
   // --- blend: the more lobbies we've seen, the more they count; performance is a nudge ---
   let estimate: MmrResult["estimate"] = null;
@@ -296,7 +372,7 @@ export function estimateMmr(account: Account, history: RankChange[], matches: Ma
     // from Immortal up, RR follows the leaderboard more than MMR, so it counts for less there
     const rrOffset = (rr?.offset ?? 0) * (current.tier >= IMMORTAL_TIER ? 0.5 : 1);
     const fromRr = current.elo + rrOffset;
-    const w = lobby ? (Math.min(lobby.games, 10) / 10) * 0.7 : 0;
+    const w = lobby ? (Math.min(lobby.games, LOBBY_FULL) / LOBBY_FULL) * 0.7 : 0;
     const elo = Math.round((lobby ? w * lobby.elo + (1 - w) * fromRr : fromRr) + (perf?.offset ?? 0));
     const games = Math.max(lobby?.games ?? 0, wins.length + losses.length);
     const diff = elo - current.elo;
@@ -322,7 +398,13 @@ export function estimateMmr(account: Account, history: RankChange[], matches: Ma
     notes.push(`Only ${counted} recent ranked game${counted === 1 ? "" : "s"} with RR found, so treat this as rough.`);
   if (current && current.tier >= IMMORTAL_TIER)
     notes.push("From Immortal up, RR depends on the leaderboard, so the estimate leans on lobby ranks.");
-  if (odd) notes.push(`Left out ${odd} game${odd === 1 ? "" : "s"} with unusual RR swings, like penalties.`);
+  if (odd) notes.push(`Left out ${plural(odd, "game")} with unusual RR swings, like penalties.`);
+  if (oldGames > 0) notes.push(`Left out ${plural(oldGames, "game")} from the previous act, since MMR partly resets.`);
+  if (mixedActs) notes.push("Only a few games played this act, so games from the previous act are included.");
+  if (skipped)
+    notes.push(
+      `Skipped ${skipped} ${skipped === 1 ? "lobby" : "lobbies"} where you queued with someone a full rank above or below you.`,
+    );
   if (!matches.length && current) notes.push("Match details weren't available, so this uses RR changes only.");
 
   // --- per-game rows: matches first (they know map and score), RR from the history ---

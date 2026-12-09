@@ -599,7 +599,7 @@ function Evidence({ signals, currentElo }: { signals: MmrResult["signals"]; curr
     tiles.push({
       label: "Lobbies",
       value: signals.lobby.name,
-      sub: `average of ${signals.lobby.games} games`,
+      sub: `median of ${signals.lobby.games} games, newest counting most`,
       read: readOf(signals.lobby.elo - currentElo, 35),
     });
   if (signals.rr)

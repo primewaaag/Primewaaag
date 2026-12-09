@@ -95,6 +95,8 @@ export type MatchPlayer = {
   name: string;
   tag: string;
   team: string;
+  /** players queued together share this id; solo players have one of their own */
+  party?: string;
   tier: number;
   agent?: string;
   agentIcon?: string;
@@ -192,11 +194,43 @@ export async function getRankInfo(region: string, name: string, tag: string): Pr
   };
 }
 
-/** The last few competitive matches, with every player's rank at the time. */
+const MATCH_PAGE = 10; // the most the matches endpoint hands out per request
+const MATCH_PAGES = 2;
+
+/**
+ * The last 20 competitive matches, with every player's rank at the time, newest first.
+ * v4 pages with `start`; if it fails, the older v3 list (10 games) is the fallback. A failed
+ * later page just means fewer games.
+ */
 export async function getMatches(region: string, name: string, tag: string): Promise<Match[]> {
-  const d: any = await get(`/valorant/v3/matches/${enc(region)}/${enc(name)}/${enc(tag)}?mode=competitive&size=10`);
-  const list: any[] = Array.isArray(d) ? d : [];
-  return list.map(parseMatch).filter((m): m is Match => !!m);
+  const page = (start: number) =>
+    get<any>(
+      `/valorant/v4/matches/${enc(region)}/pc/${enc(name)}/${enc(tag)}?mode=competitive&size=${MATCH_PAGE}&start=${start}`,
+    );
+  let lists: any[][];
+  try {
+    const first = await page(0);
+    lists = [Array.isArray(first) ? first : []];
+    if (lists[0].length >= MATCH_PAGE) {
+      const rest = await Promise.allSettled(
+        Array.from({ length: MATCH_PAGES - 1 }, (_, i) => page((i + 1) * MATCH_PAGE)),
+      );
+      for (const r of rest) if (r.status === "fulfilled" && Array.isArray(r.value)) lists.push(r.value);
+    }
+  } catch (e) {
+    if (e instanceof HenrikError && (e.status === 429 || e.status === 404)) throw e;
+    const d: any = await get(`/valorant/v3/matches/${enc(region)}/${enc(name)}/${enc(tag)}?mode=competitive&size=10`);
+    lists = [Array.isArray(d) ? d : []];
+  }
+  const seen = new Set<string>();
+  const matches: Match[] = [];
+  for (const m of lists.flat().map(parseMatch)) {
+    if (!m || seen.has(m.id)) continue;
+    seen.add(m.id);
+    matches.push(m);
+  }
+  if (matches.every((m) => m.startedAt)) matches.sort((a, b) => Date.parse(b.startedAt!) - Date.parse(a.startedAt!));
+  return matches;
 }
 
 /** Player card art: v2 accounts give the card's id, older answers its image URLs. */
@@ -226,6 +260,7 @@ function parseMatch(m: any): Match | null {
     name: str(p.name) ?? "",
     tag: str(p.tag) ?? "",
     team: (str(p.team) ?? str(p.team_id) ?? "").toLowerCase(),
+    party: str(p.party_id),
     tier: num(p.currenttier ?? p.tier?.id),
     agent: str(p.character) ?? str(p.agent?.name),
     agentIcon: agentIcon(p),

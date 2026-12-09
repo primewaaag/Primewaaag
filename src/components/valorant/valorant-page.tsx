@@ -8,7 +8,7 @@ export const faq: { q: string; a: string }[] = [
   },
   {
     q: "How is the estimate worked out?",
-    a: "Three signals are blended. Matchmaking builds lobbies around MMR, so the average rank of the other players in your recent games points straight at it. When your MMR is above your rank, wins give more RR than losses take, and the other way round. And out-scoring your lobbies nudges the estimate up a little, since Riot says strong play can raise MMR even in a loss.",
+    a: "Three signals are blended. Matchmaking builds lobbies around MMR, so the typical rank of the other players in your recent games points straight at it. When your MMR is above your rank, wins give more RR than losses take, and the other way round. And out-scoring your lobbies nudges the estimate up a little, since Riot says strong play can raise MMR even in a loss.",
   },
   {
     q: "Why do I lose more RR than I gain?",
@@ -16,7 +16,7 @@ export const faq: { q: string; a: string }[] = [
   },
   {
     q: "How many games does it need?",
-    a: "At least 3 recent ranked games, and it gets reliable from about 8. It reads up to your last 30 RR changes and the full details of your last 10 matches.",
+    a: "At least 3 recent ranked games, and it gets reliable from about 8. It reads up to your last 30 RR changes and the full details of your last 20 matches. Newer games count more, games from an earlier act are left out, and lobbies where you queued with someone a full rank above or below you are skipped.",
   },
   {
     q: "Do I need to log in or give an email?",
