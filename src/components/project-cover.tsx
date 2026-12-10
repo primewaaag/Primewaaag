@@ -1,30 +1,27 @@
 import Image from "next/image";
 import type { Project } from "@/data/projects";
-import { getLivePreview } from "@/lib/preview";
 
-/**
- * Cover priority: live screenshot of the project's site (refreshed daily),
- * then the local `image`, then a generated cover in the project's accent colour.
- */
-export async function ProjectCover({
+/** The project's screenshot, or a generated cover in its accent colour when there is none. */
+export function ProjectCover({
   project,
   className = "",
   wide = false,
+  priority = false,
 }: {
   project: Project;
   className?: string;
   wide?: boolean;
+  priority?: boolean;
 }) {
   const aspect = wide ? "aspect-[21/9]" : "aspect-[16/10]";
-  const live = project.livePreview && project.live ? await getLivePreview(project.live) : null;
-  const src = live ?? project.image;
-  if (src) {
+  if (project.image) {
     return (
       <Image
-        src={src}
+        src={project.image}
         alt={`${project.name} screenshot`}
         width={1440}
         height={900}
+        priority={priority}
         sizes="(max-width: 720px) 100vw, 720px"
         className={`${aspect} w-full object-cover object-top ${className}`}
       />

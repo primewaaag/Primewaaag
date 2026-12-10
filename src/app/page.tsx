@@ -5,10 +5,10 @@ import { Section } from "@/components/section";
 import { GitHubGraph } from "@/components/github-graph";
 import { ProjectsGrid } from "@/components/projects-grid";
 import { Journey } from "@/components/journey";
-import { Skills } from "@/components/skills";
+import { UsualStack } from "@/components/skills";
+import { LatestNotes } from "@/components/latest-notes";
 import { Supporters, SupportersSkeleton } from "@/components/support";
 import { Contact } from "@/components/contact";
-import { Reveal } from "@/components/reveal";
 import { site, socials } from "@/data/site";
 
 // Structured data so search engines know who the site is about.
@@ -22,7 +22,7 @@ const jsonLd = {
     alternateName: site.handle,
     jobTitle: site.role,
     description: site.bio[0],
-    image: site.avatar,
+    image: new URL(site.avatar, site.url).href,
     url: site.url,
     email: `mailto:${site.email}`,
     sameAs: socials.filter((s) => !s.href.startsWith("mailto:")).map((s) => s.href),
@@ -40,13 +40,13 @@ export default function Home() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replaceAll("<", "\\u003c") }}
       />
-      {/* gentle staggered entrance for the top of the page */}
-      <Reveal>
-        <HeaderCard />
-      </Reveal>
-      <Reveal delay={0.08}>
-        <Intro />
-      </Reveal>
+      {/* the top of the page is never animated in, so it shows the moment the HTML arrives */}
+      <HeaderCard />
+      <Intro />
+
+      <Section id="projects" title="Projects">
+        <ProjectsGrid />
+      </Section>
 
       <Section id="github" title="GitHub activity">
         <Suspense fallback={<GraphSkeleton />}>
@@ -54,16 +54,14 @@ export default function Home() {
         </Suspense>
       </Section>
 
-      <Section id="projects" title="Projects">
-        <ProjectsGrid />
-      </Section>
-
       <Section id="journey" title="Journey">
         <Journey />
       </Section>
 
-      <Section id="skills" title="Skills & tools">
-        <Skills />
+      <LatestNotes />
+
+      <Section id="stack" title="Usual stack">
+        <UsualStack />
       </Section>
 
       <Section id="support" title="Supporters">

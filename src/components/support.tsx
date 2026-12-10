@@ -1,5 +1,4 @@
 /* eslint-disable @next/next/no-img-element -- avatars come from GitHub/Twitch CDNs */
-import { Heart, Medal } from "lucide-react";
 import { getAllSupporters, type Supporter } from "@/lib/supporters";
 import { PlatformIcon } from "@/components/platform-icon";
 import { BecomeSupporter } from "@/components/become-supporter";
@@ -14,81 +13,62 @@ function money({ value, currency }: { value: number; currency: string }) {
   }
 }
 
-function SupporterCard({ s, top }: { s: Supporter; top: boolean }) {
-  const chip = (
-    <span className="flex items-center gap-1.5 truncate">
-      <PlatformIcon id={s.platform} className="size-3.5 shrink-0" />
-      <span className="truncate">{s.handle ?? PLATFORM_NAME[s.platform]}</span>
-    </span>
+/** One small chip per supporter: avatar (or initial), name, and where they support. */
+function SupporterChip({ s }: { s: Supporter }) {
+  const detail = s.amount ? `${money(s.amount)}${s.label ? ` ${s.label}` : ""}` : s.label;
+  const title = [s.name, PLATFORM_NAME[s.platform], detail, s.note].filter(Boolean).join(" · ");
+  const body = (
+    <>
+      {s.avatar ? (
+        <img src={s.avatar} alt="" width={20} height={20} loading="lazy" className="size-5 rounded-full object-cover" />
+      ) : (
+        <span className="grid size-5 place-items-center rounded-full bg-line text-[10px] font-semibold uppercase">
+          {s.name.charAt(0)}
+        </span>
+      )}
+      <span className="max-w-[10rem] truncate">{s.name}</span>
+      <PlatformIcon id={s.platform} className="size-3 shrink-0 text-muted" />
+    </>
   );
-
+  const cls = "inline-flex h-7 items-center gap-1.5 rounded-full border border-line bg-card pr-2.5 pl-1 text-xs";
   return (
-    <li className="relative flex items-center gap-3.5 rounded-xl border border-line bg-card p-2.5">
-      {top && <Medal aria-label="Top supporter" className="absolute top-2.5 right-2.5 size-4 text-muted" />}
-
-      <div className="w-20 shrink-0 overflow-hidden rounded-lg border border-line">
-        {s.avatar ? (
-          <img src={s.avatar} alt="" width={80} height={80} loading="lazy" className="aspect-square w-full object-cover" />
-        ) : (
-          <div className="grid aspect-square place-items-center bg-gradient-to-br from-line to-bg text-2xl font-semibold text-muted uppercase">
-            {s.name.charAt(0)}
-          </div>
-        )}
-        <p className="truncate border-t border-line px-1 py-1 text-center font-mono text-[11px] font-semibold text-accent">
-          {s.amount ? money(s.amount) : s.label}
-        </p>
-      </div>
-
-      <div className="min-w-0 flex-1 pr-5">
-        <p className="truncate text-sm font-semibold">{s.name}</p>
-        <div className="mt-1.5 space-y-1 rounded-lg border border-line p-1">
-          {s.url ? (
-            <a href={s.url} target="_blank" rel="noreferrer" className="block rounded-md bg-line/50 px-2 py-1 text-xs text-muted hover:text-fg">
-              {chip}
-            </a>
-          ) : (
-            <div className="rounded-md bg-line/50 px-2 py-1 text-xs text-muted">{chip}</div>
-          )}
-          {s.note && <p className="line-clamp-2 px-2 pb-0.5 text-xs leading-relaxed text-muted">{s.note}</p>}
-        </div>
-      </div>
+    <li title={title}>
+      {s.url ? (
+        <a href={s.url} target="_blank" rel="noreferrer" className={`${cls} transition hover:border-muted/50`}>
+          {body}
+        </a>
+      ) : (
+        <span className={cls}>{body}</span>
+      )}
     </li>
   );
 }
 
-function EmptyState() {
-  return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed border-line px-6 py-10 text-center">
-      <span className="grid size-10 place-items-center rounded-full border border-line bg-card">
-        <Heart className="size-4 text-muted" />
-      </span>
-      <p className="mt-3 text-sm font-medium">No supporters yet</p>
-      <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted">
-        This spot is waiting for its first name. Support me anywhere below and you&apos;ll be the one who started it all.
-      </p>
-    </div>
-  );
-}
-
+/** A compact thank-you row: everyone who supports, biggest first, and a way to join them. */
 export async function Supporters() {
   const supporters = await getAllSupporters();
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-wrap items-center gap-2">
       {supporters.length === 0 ? (
-        <EmptyState />
+        <p className="text-xs text-muted">No supporters yet. You could be the first.</p>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {supporters.map((s, i) => (
-            <SupporterCard key={`${s.platform}|${s.handle ?? s.name}|${i}`} s={s} top={i === 0} />
-          ))}
-        </ul>
+        <>
+          <span className="text-xs text-muted">Thanks to</span>
+          <ul className="contents">
+            {supporters.map((s, i) => (
+              <SupporterChip key={`${s.platform}|${s.handle ?? s.name}|${i}`} s={s} />
+            ))}
+          </ul>
+        </>
       )}
-      <BecomeSupporter />
+      <span className="ml-auto">
+        <BecomeSupporter />
+      </span>
     </div>
   );
 }
 
 export function SupportersSkeleton() {
-  return <div className="h-[180px] animate-pulse rounded-xl bg-line/40" />;
+  return <div className="h-7 animate-pulse rounded-full bg-line/40" />;
 }

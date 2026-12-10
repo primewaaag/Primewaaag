@@ -4,13 +4,16 @@ import { site, socials } from "@/data/site";
 
 const discord = socials.find((s) => s.name === "Discord")?.href;
 
-/** The page's closing call to action. */
+/** The page's closing invitation: no pitch, just a way to talk. */
 export function Contact() {
   return (
     <div className="flex flex-col items-center py-6 text-center">
-      <h2 className="text-2xl font-semibold tracking-tight text-balance sm:text-[28px]">Got an idea or a project?</h2>
+      <h2 className="text-2xl font-semibold tracking-tight text-balance sm:text-[28px]">
+        Want to chat, swap ideas or collab?
+      </h2>
       <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">
-        I&apos;m always up for building something new. Send me an email or come say hi on Discord.
+        I&apos;m always happy to talk about building products, side projects or games. Send me an email or come
+        say hi on Discord.
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
         <a

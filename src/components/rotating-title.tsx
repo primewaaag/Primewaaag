@@ -18,9 +18,11 @@ export function RotatingTitle({ titles }: { titles: readonly string[] }) {
   }, [titles.length]);
 
   return (
-    // fixed height so the header never jumps while titles swap
-    <p className="relative h-5 overflow-hidden text-sm text-muted" aria-live="polite">
-      <AnimatePresence mode="wait" initial={false}>
+    // fixed height so the header never jumps while titles swap. No aria-live: a screen reader
+    // would otherwise announce a new title every few seconds, forever. The old and new title
+    // cross-fade (both are absolutely placed), so the line is never empty.
+    <p className="relative h-5 overflow-hidden text-sm text-muted">
+      <AnimatePresence initial={false}>
         <motion.span
           key={titles[index]}
           className="absolute inset-x-0 top-0 truncate"

@@ -1,0 +1,27 @@
+## Overview
+
+Loopimir runs a Bambu Lab print farm with as little walking to the printer as possible. You drop STL, STEP, OBJ or 3MF files into a queue, Loopimir slices them in the cloud for the exact printer, and a small box next to the printers, Bridgimir, starts each job. When a print is done, the printer can push the part off the plate itself, and the next job starts with one click. Progress and camera pictures of every printer sit in one dashboard, on the phone too.
+
+It works with the Bambu Lab P2S, P1S, A1 and A1 mini, and it's in private beta.
+
+## Who built what
+
+Loopimir is built together with Daniel, who runs the business side.
+
+- **Me:** the website (in German, English and French), accounts and sign-in, Stripe payments and subscriptions, the dashboard and the admin panel with its mailbox.
+- **Daniel:** Bridgimir (the hardware and its firmware) and the printer side: how jobs reach the printers and how parts get cleared off the plate.
+
+## Highlights
+
+- Cloud slicing: no slicer and no profiles on your computer
+- One queue for the whole farm, and one job can print the same file many times in a row
+- Bridgimir connects out on its own, so no port forwarding is needed
+- Free for up to 3 printers, then CHF 8 or 25 a month, all billed through Stripe
+
+## In use at Printimir
+
+[Printimir](/projects/printimir)'s own farm prints with Loopimir every day: 280+ prints for customers so far, and twice as many orders in November as in October. That farm is the reason it exists. Every print that finished at night used to wait for someone to come and clear the plate.
+
+## What I learned
+
+Building for a real customer from day one (our own shop) keeps a product honest. And everything around the product (payments, legal pages in three languages, emails that actually arrive) takes as long as the product itself.

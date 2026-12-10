@@ -1,0 +1,29 @@
+Short version: this site has no ads, no analytics and no cookies. It keeps a few numbers and, in your own browser, a few settings. Here's all of it.
+
+## What the server keeps
+
+- **Visitor count.** On your first visit your browser asks the server to add one to the total. Only the total is stored. So that reloading can't pump it up, the server keeps a short scrambled code made from your IP address and browser name in memory for up to a day. It is never written to disk.
+- **Valorant checks.** When you check a Riot ID, the server asks the [HenrikDev API](https://docs.henrikdev.xyz) for that player's public match data and keeps the answer in memory for a few minutes. Only a running total of checks is stored, not who checked or which player. To stop one visitor from using up the shared quota, a scrambled code of your IP address is kept in memory for a minute.
+- **Supporters.** Buy Me a Coffee tells the site when someone supports me: their name, amount, currency and message (unless they chose to hide it). That's what the supporters list shows. Their email address is never stored. GitHub Sponsors and Twitch subscribers are read from GitHub and Twitch; only public sponsors are shown.
+- **Server logs.** The site runs on [Railway](https://railway.com), which keeps standard request logs (like IP address and page) for a short time to keep the service running.
+
+## What your browser keeps
+
+These stay in your browser's local storage and are never sent anywhere:
+
+- `theme`: light or dark mode
+- `pw-visited`: that you've been counted as a visitor
+- `pw-valorant-recent`: your last few Valorant searches
+- `pw-valorant-last:…`: the rank and estimate of your last check per player, for the "since last check" comparison
+
+You can delete them any time by clearing this site's data in your browser.
+
+## Other services
+
+Fonts, icons and images are served from this site itself. The only exception: profile pictures in the supporters list load straight from GitHub and Twitch, so those services see that your browser asked for them.
+
+Links to other sites (YouTube, Twitch, Discord, …) follow those sites' own privacy rules once you click them.
+
+## Questions
+
+If you want something removed, like your name in the supporters list, or have a question, email me at [primewaaag@gmail.com](mailto:primewaaag@gmail.com).

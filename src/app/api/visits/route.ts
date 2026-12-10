@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { addVisit, readVisits } from "@/lib/visits-store";
+import { clientIp } from "@/lib/client-ip";
 
 // POST /api/visits  { new: boolean }
 // The browser sends new: true only on its first visit (remembered in localStorage).
@@ -11,7 +12,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const seen = new Map<string, number>();
 
 function client(req: Request) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  const ip = clientIp(req);
   const ua = req.headers.get("user-agent") ?? "";
   return createHash("sha256").update(`${ip}|${ua}`).digest("hex").slice(0, 16);
 }

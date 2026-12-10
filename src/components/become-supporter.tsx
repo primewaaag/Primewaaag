@@ -10,14 +10,14 @@ export function BecomeSupporter() {
   const dialog = useRef<HTMLDialogElement>(null);
 
   return (
-    <div className="flex justify-center">
+    <>
       <button
         type="button"
         onClick={() => dialog.current?.showModal()}
         aria-haspopup="dialog"
-        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-fg px-3.5 py-2 text-xs font-semibold text-bg transition hover:opacity-90"
+        className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-line px-2.5 text-xs font-medium text-muted transition hover:border-fg/25 hover:text-fg"
       >
-        <Heart className="size-3.5" />
+        <Heart className="size-3.5" aria-hidden />
         Become a supporter
       </button>
 
@@ -71,6 +71,6 @@ export function BecomeSupporter() {
           </ul>
         </div>
       </dialog>
-    </div>
+    </>
   );
 }

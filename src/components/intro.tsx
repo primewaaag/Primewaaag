@@ -9,10 +9,14 @@ export function Intro() {
     <div className="px-6 pb-8 sm:px-10">
       <div className="space-y-3 text-[15px] leading-relaxed text-muted">
         <p>
-          Hey, I&apos;m Waaag. I build web apps and tools, like{" "}
-          <a href="https://printimir.ch" target="_blank" rel="noreferrer" className={link}>
+          Hey, I&apos;m Waaag. I build products on the internet:{" "}
+          <Link href="/projects/loopimir" className={link}>
+            Loopimir
+          </Link>
+          , software that runs 3D-print farms on its own,{" "}
+          <Link href="/projects/printimir" className={link}>
             Printimir
-          </a>
+          </Link>
           , a 3D-printing shop with an instant price calculator, and a free{" "}
           <Link href="/valorant" className={link}>
             Valorant hidden MMR checker
@@ -20,7 +24,8 @@ export function Intro() {
           .
         </p>
         <p>
-          By day I write C# and .NET as a software engineer. After hours I&apos;m gaming and streaming as @primewaaag.
+          By day I&apos;m a software developer apprentice working with C# and .NET. After hours I stream as
+          @primewaaag.
         </p>
       </div>
 

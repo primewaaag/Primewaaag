@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { Eye } from "lucide-react";
 
 const KEY = "pw-visited";
+// Shown once the number means something; a small count looks emptier than none.
+const MIN = 100;
 
 // Total visitors, counted once per browser (see src/app/api/visits/route.ts).
 export function VisitorCount() {
@@ -34,6 +36,8 @@ export function VisitorCount() {
       })
       .catch(() => {});
   }, []);
+
+  if (total !== null && total < MIN) return null;
 
   const label = total === null ? "" : `${total.toLocaleString("en-US")} visitor${total === 1 ? "" : "s"}`;
 

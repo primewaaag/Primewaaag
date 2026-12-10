@@ -1,17 +1,22 @@
 ## Overview
 
-Printimir is an online 3D-printing shop. Customers upload a model, get an instant price and order a print. Everything behind the counter (orders, stock, coupons, emails) runs on custom admin tooling.
+Printimir is an online 3D-printing shop in Küsnacht, Switzerland. You upload a model, pick a material and colour, and see the price straight away, before you order anything. Around it there's a shop, a material finder, free 3D tools and guides.
 
-## My role
-
-I help out with customer support and day-to-day work at the shop: answering questions, keeping an eye on orders and lending a hand wherever it's needed.
+I designed and built the whole thing on my own: the website, the price calculator, ordering and payments, and all of the admin tools behind it. The shop itself is run by Daniel.
 
 ## Highlights
 
-- Instant price calculator for uploaded models
-- Order, customer and inventory management in one admin
-- Coupons, banners and transactional emails
+- **Instant price calculator:** upload an STL, STEP, OBJ or 3MF file and get a price in seconds, with a 3D preview in the browser
+- **Orders and payments:** checkout with Stripe, order tracking and transactional emails
+- **Admin tools:** orders, customers, stock, coupons, site banners, an email inbox and sales reports, all in one place
+- **Three languages:** German, English and French
+
+## Behind the counter
+
+The admin is where most of the work went. Every order, message and payment of the shop goes through it, so it has to be fast and hard to get wrong. Monitoring with Sentry and product analytics with PostHog show where things break and where customers get stuck.
 
 ## What I learned
 
 How a real online shop works day to day. The product is only half of it. Payments, emails, support and keeping customers happy are the other half.
+
+The print farm behind Printimir is also why [Loopimir](/projects/loopimir) exists.

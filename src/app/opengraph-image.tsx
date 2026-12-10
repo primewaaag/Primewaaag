@@ -10,7 +10,8 @@ export const contentType = "image/png";
 
 const avatar = await readFile(join(process.cwd(), "src/assets/avatar.png"));
 const avatarSrc = `data:image/png;base64,${avatar.toString("base64")}`;
-const roles = site.roles.filter((r) => r !== site.role).slice(0, 3);
+// the first title ("Indie hacker") is already in the big line under the name
+const roles = site.roles.slice(1, 4);
 
 export default function OpengraphImage() {
   return new ImageResponse(

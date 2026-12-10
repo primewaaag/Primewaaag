@@ -1,4 +1,5 @@
 import Image from "next/image";
+import avatar from "@/assets/avatar.png";
 import { site, socials } from "@/data/site";
 import { BrandIcon } from "@/components/brand-icons";
 import { Toolbar } from "@/components/toolbar";
@@ -6,6 +7,9 @@ import { RotatingTitle } from "@/components/rotating-title";
 import { VisitorCount } from "@/components/visitor-count";
 import { LiveBadge } from "@/components/live-badge";
 import { Suspense } from "react";
+
+// Buy Me a Coffee and Email have their own buttons further down, so the row stays on one line on phones.
+const headerSocials = socials.filter((s) => s.name !== "Buy Me a Coffee" && s.name !== "Email");
 
 export function HeaderCard() {
   return (
@@ -21,11 +25,10 @@ export function HeaderCard() {
 
       <div className="flex items-start gap-4">
         <Image
-          src={`${site.avatar}?size=176`}
+          src={avatar}
           alt={site.name}
           width={88}
           height={88}
-          unoptimized
           priority
           className="size-[88px] shrink-0 rounded-xl border border-line object-cover"
         />
@@ -43,7 +46,7 @@ export function HeaderCard() {
           <RotatingTitle titles={site.roles} />
           <div className="mt-1.5 flex items-center justify-between gap-3">
             <div className="-ml-1.5 flex flex-wrap items-center gap-0.5">
-              {socials.map((s) => (
+              {headerSocials.map((s) => (
                 <a
                   key={s.name}
                   href={s.href}

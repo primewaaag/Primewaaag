@@ -6,6 +6,7 @@ import { projects } from "@/data/projects";
 import { ProjectCover } from "@/components/project-cover";
 import { BrandIcon } from "@/components/brand-icons";
 import { TechChip } from "@/components/tech-chip";
+import { StatusBadge } from "@/components/status-badge";
 
 // Every real project is prerendered via generateStaticParams; only unknown
 // slugs (which 404) render at request time, so blocking there is fine.
@@ -18,7 +19,14 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/projects/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const project = projects.find((p) => p.slug === slug);
-  return project ? { title: project.name, description: project.tagline } : {};
+  return project
+    ? {
+        title: project.name,
+        description: project.tagline,
+        alternates: { canonical: `/projects/${project.slug}` },
+        openGraph: { title: project.name, description: project.tagline, images: project.image ? [project.image] : undefined },
+      }
+    : {};
 }
 
 export default async function ProjectPage({ params }: PageProps<"/projects/[slug]">) {
@@ -34,7 +42,10 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
         <ArrowLeft className="size-3.5" /> Back
       </Link>
 
-      <h1 className="mt-6 text-2xl font-semibold tracking-tight">{project.name}</h1>
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
+        <StatusBadge status={project.status} />
+      </div>
       <p className="mt-1.5 text-sm text-muted">{project.tagline}</p>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -65,7 +76,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
         ))}
       </div>
 
-      <ProjectCover project={project} wide className="mt-6 rounded-xl border border-line" />
+      <ProjectCover project={project} wide priority className="mt-6 rounded-xl border border-line" />
 
       <section className="mt-8">
         <h2 className="mb-3 font-mono text-[11px] tracking-wide text-muted uppercase">Tech stack</h2>

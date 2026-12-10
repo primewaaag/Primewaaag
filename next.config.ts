@@ -3,15 +3,9 @@ import createMDX from "@next/mdx";
 
 const isDev = process.env.NODE_ENV === "development";
 
-// Images loaded straight by the browser: tech icons, supporter avatars, the GitHub avatar.
-const imageHosts = [
-  "https://cdn.jsdelivr.net",
-  "https://cdn.simpleicons.org",
-  "https://api.iconify.design",
-  "https://github.com",
-  "https://avatars.githubusercontent.com",
-  "https://static-cdn.jtvnw.net",
-];
+// The only images the browser loads from elsewhere: supporters' profile pictures on GitHub
+// and Twitch. Icons and the avatar are served from /public (see scripts/fetch-icons.mjs).
+const imageHosts = ["https://avatars.githubusercontent.com", "https://static-cdn.jtvnw.net"];
 
 // No nonces, so pages stay static. Next.js and the theme script need inline scripts.
 const csp = [
@@ -46,9 +40,7 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   pageExtensions: ["ts", "tsx", "md", "mdx"],
   images: {
-    // live project screenshots from Microlink (served from regional hosts like iad.microlink.io)
     remotePatterns: [
-      { protocol: "https", hostname: "*.microlink.io" },
       // Valorant agent portraits and player cards for the MMR checker
       { protocol: "https", hostname: "media.valorant-api.com", pathname: "/agents/**" },
       { protocol: "https", hostname: "media.valorant-api.com", pathname: "/playercards/**" },

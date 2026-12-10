@@ -3,17 +3,17 @@
 export const site = {
   name: "Primewaaag",
   handle: "primewaaag",
-  role: "Software Engineer", // used in the page title / SEO
+  role: "Indie hacker & developer", // used in the page title / SEO
   // titles that fade in and out under the name in the header
-  roles: ["Software Engineer", "Full-Stack Developer", "Marketing & Growth", "Streamer", "Content Creator"],
+  roles: ["Indie hacker", "Full-stack developer", "Software developer apprentice", "Streamer"],
   url: "https://primewaaag.com",
   email: "primewaaag@gmail.com",
   githubUser: "primewaaag",
-  avatar: "https://github.com/primewaaag.png",
+  avatar: "/avatar.png", // served from public/, so no outside service sees visitors
   // plain text for search engines and link previews; the page shows the version in intro.tsx, with links
   bio: [
-    "Hey, I'm Waaag. I build web apps and tools, like Printimir, a 3D-printing shop with an instant price calculator, and a free Valorant hidden MMR checker.",
-    "By day I write C# and .NET as a software engineer. After hours I'm gaming and streaming as @primewaaag.",
+    "Hey, I'm Waaag. I build products on the internet: Loopimir, software that runs 3D-print farms on its own, Printimir, a 3D-printing shop with an instant price calculator, and a free Valorant hidden MMR checker.",
+    "By day I'm a software developer apprentice working with C# and .NET. After hours I stream as @primewaaag.",
   ],
   twitchLogin: "primewaaag",
   supportUrl: "https://www.buymeacoffee.com/primewaaag",

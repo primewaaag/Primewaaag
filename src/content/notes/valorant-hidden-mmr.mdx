@@ -1,0 +1,57 @@
+Every Valorant player has two ratings. One is the rank you see, with its RR. The other is your MMR, the number matchmaking actually uses to pick your lobbies. Riot never shows MMR, so the only way to know it is to estimate it.
+
+I built a [free hidden MMR checker](/valorant) for that. You enter a Riot ID and get an estimate in a few seconds, with no sign-up. This note explains how it gets there, because "trust me, it's your MMR" isn't good enough.
+
+## Where MMR leaks out
+
+Riot hides the number, but three things it does show depend on it:
+
+1. **Who you get matched with.** Matchmaking builds lobbies around MMR, not around the rank on your card. If you're Gold 2 but keep landing in Gold 3 and Platinum lobbies, matchmaking thinks you're better than Gold 2.
+2. **How much RR you win and lose.** When your MMR is above your rank, wins give more RR than losses take (think +26 / −14), so your rank catches up. Below it, it's the other way round. Even gains and losses mean the two match.
+3. **How well you play.** Riot has said that playing well can raise your MMR even in a loss. So out-scoring your lobbies is a small extra signal.
+
+The checker turns each of these into a number on one scale (100 points per division, Iron 1 at 0 RR is 0, Gold 2 at 40 RR is 1,040) and then blends them.
+
+## Signal 1: the lobby
+
+For every recent match I take the average rank of the other nine players. Their exact RR is unknown, so everyone counts as the middle of their division. Then I take the **median** across matches, not the average: one weird lobby, like a smurf-filled game, can drag an average a long way but barely moves a median.
+
+Two kinds of games don't count:
+
+- **Lobbies set by your party.** If you queued with a friend a full rank above or below you, the party's MMR shaped that lobby, not yours. Those games are skipped.
+- **Games from the previous act.** MMR is partly reset between acts, so older games say less about where you are now. They're left out (unless you've barely played this act, then they're used after all).
+
+## Signal 2: RR gains and losses
+
+I average the RR you won and the RR you lost over your last 30 rated games. Games with swings over 50 RR are ignored, because those are penalties or corrections, not normal games. The gap between the two averages, times 8, says how far your MMR sits from your rank. A +24 / −16 player gets (24 − 16) × 8 = +64, more than half a division above their rank. That shift is capped at 3 divisions, so a short lucky run can't send the estimate to the moon.
+
+From Immortal up, RR depends on the leaderboard as well as MMR, so there the RR signal only counts half.
+
+## Signal 3: performance
+
+Your combat score is compared with the average of everyone else in the same games. Each percent above the lobby adds 1.5 points, capped at 60 (a bit over half a division). It's a nudge, not a driver: a great player in a bad streak should still mostly be judged by where matchmaking puts them.
+
+## Blending it
+
+Newer games count more than older ones: each game weighs 10% less than the one after it, because MMR moves as you play.
+
+Then the lobby and the RR signal are blended. The lobby is the more direct look at MMR, but it needs games to be trusted, so its weight grows with the number of lobbies seen, up to 70% at 15 games. The performance nudge goes on top.
+
+A worked example, for a Gold 2 player at 40 RR (1,040):
+
+- the median of 12 lobbies is 1,150, so the lobby weight is 12 / 15 × 70% = 56%
+- RR is +24 / −16, so the RR signal says 1,040 + 64 = 1,104
+- blended: 56% × 1,150 + 44% × 1,104 ≈ 1,130
+- they out-score their lobbies by 10%, so +15 gives about 1,145
+
+That's Gold 3 at 45 RR, about a division above their rank. The checker would say to expect bigger gains than losses until the rank catches up.
+
+## How sure is it?
+
+The checker says how much to trust each result. It needs at least 3 ranked games and gets reliable from about 8. It also lists everything that made a result less reliable, like placements, skipped party lobbies or games left out from the last act. You can open every signal and see the numbers behind it.
+
+It's still an estimate. Nobody outside Riot can see the real MMR, and anyone who says otherwise is guessing too. But it's a guess built from Riot's own behaviour, and you can check every step of it.
+
+## Try it
+
+Look up your own account on the [hidden MMR checker](/valorant). If the result looks off for your account, tell me on [Discord](https://discord.gg/N5T4SXfE2N). Every weird case makes it better.

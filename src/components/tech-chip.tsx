@@ -19,7 +19,7 @@ function TechIcon({ s, className = "size-3.5" }: { s: Skill; className?: string 
   );
 }
 
-/** Icon + name chip, used in Skills & tools and on project pages. */
+/** Icon + name chip, used in the usual stack and on project pages. */
 export function TechChip({ s }: { s: Skill }) {
   return (
     <span className="inline-flex items-center gap-1.5 rounded-md border border-line bg-card px-2 py-1 text-xs transition hover:-translate-y-px hover:border-muted/50">

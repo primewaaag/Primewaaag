@@ -1,13 +1,16 @@
-// Skills & tools shown on the home page, grouped by category.
+// Every tool with its icon, grouped by category. Used by the "Usual stack" line and the project pages.
 // Icons: devicon first (same set as the GitHub profile README); brands devicon lacks come from
 // Simple Icons or Iconify. `invertDark` flips black logos to white in dark mode; `iconDark` swaps
 // in a separate official variant for logos that would disappear on the dark background.
 
-export const devicon = (path: string) => `https://cdn.jsdelivr.net/gh/devicons/devicon/icons/${path}`;
-export const simple = (slug: string) => `https://cdn.simpleicons.org/${slug}`;
+// Icons are served from /public/icons, so visitors never contact an icon CDN. After adding
+// a new devicon(), simple() or iconify() call anywhere in src/, run `npm run icons` once to
+// download the missing files, and commit them.
+export const devicon = (path: string) => `/icons/devicon/${path}`;
+export const simple = (slug: string) => `/icons/simple/${slug}.svg`;
 export const iconify = (name: string) => {
   const [set, icon] = name.split(":");
-  return `https://api.iconify.design/${set}/${icon}.svg`;
+  return `/icons/iconify/${set}/${icon}.svg`;
 };
 
 export type Skill = { name: string; icon: string; iconDark?: string; invertDark?: boolean };
@@ -53,6 +56,7 @@ export const skillGroups: { label: string; skills: Skill[] }[] = [
     skills: [
       // runtime & databases
       { name: "Node.js", icon: devicon("nodejs/nodejs-original.svg") },
+      { name: "PostgreSQL", icon: devicon("postgresql/postgresql-original.svg") },
       { name: "Firebase", icon: devicon("firebase/firebase-plain.svg") },
       // payments, email, analytics
       { name: "Stripe", icon: simple("stripe") },
@@ -95,23 +99,20 @@ export const skillGroups: { label: string; skills: Skill[] }[] = [
   },
 ];
 
-/** Look up a skill (and its icon) by name, so other sections reuse the same icons. */
-// The short list shown first under Skills & tools; everything else sits behind "Show all".
-export const featuredSkills = [
-  "C#",
-  "Java",
+// The one-line "Usual stack" on the home page. Each project page shows its own full stack.
+export const usualStack = [
   "TypeScript",
-  "HTML",
-  "CSS",
-  ".NET",
   "React",
   "Next.js",
   "Node.js",
-  "Tailwind CSS",
-  "SQL",
-  "Docker",
+  "C#",
+  ".NET",
+  "PostgreSQL",
+  "Stripe",
+  "Railway",
 ];
 
+/** Look up a skill (and its icon) by name, so every section reuses the same icons. */
 export function skill(name: string): Skill {
   for (const g of skillGroups) {
     const s = g.skills.find((x) => x.name === name);

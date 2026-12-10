@@ -1,12 +1,13 @@
 # Hi, I'm Waaag 👋
 
-I build web apps and tools, like a 3D-printing shop with an instant price calculator and a free Valorant hidden MMR checker. By day I write C# and .NET as a software engineer. After hours I'm gaming and streaming as **@primewaaag**.
+I build products on the internet: software that runs 3D-print farms on its own, a 3D-printing shop with an instant price calculator, and a free Valorant hidden MMR checker. By day I'm a software developer apprentice working with C# and .NET. After hours I stream as **@primewaaag**.
 
 🌐 **[primewaaag.com](https://primewaaag.com)**
 
 ## 🚀 What I've built
 
-- **[Printimir](https://printimir.ch)**: a 3D-printing shop with a live price calculator, orders and admin tooling.
+- **[Loopimir](https://loopimir.ch/en/)** *(private beta)*: software that runs Bambu Lab print farms on its own, with cloud slicing, a job queue and one dashboard. Built together with Daniel.
+- **[Printimir](https://printimir.ch/en/)**: a 3D-printing shop with an instant price calculator, orders and admin tools. I built all of it.
 - **[Valorant hidden MMR checker](https://primewaaag.com/valorant)**: a free MMR estimate for any Riot ID, with no sign-up and no email.
 - **[primewaaag.com](https://primewaaag.com)**: my personal site. Its source code is in this repo.
 
@@ -27,13 +28,13 @@ I build web apps and tools, like a 3D-printing shop with an instant price calcul
 <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/docker/docker-original.svg" alt="Docker" title="Docker" width="40" height="40"/>
 </p>
 
-My full list of skills and tools is on [primewaaag.com](https://primewaaag.com/#skills).
+I also write [notes](https://primewaaag.com/notes) about what I build and how it works.
 
 ## 🎮 Find me
 
 [Website](https://primewaaag.com) · [YouTube](https://www.youtube.com/@primewaaag) · [Twitch](https://www.twitch.tv/primewaaag) · [TikTok](https://www.tiktok.com/@primewaaag) · [X](https://x.com/primewaaag) · [Discord](https://discord.gg/N5T4SXfE2N) · [Email](mailto:primewaaag@gmail.com)
 
-Got an idea or a project? I'm always up for building something new. Email me or come say hi on Discord.
+Want to chat, swap ideas or collab? Email me or come say hi on Discord.
 
 ## ☕ Support me
 
@@ -62,6 +63,12 @@ npm run dev
 
 Then open http://localhost:3000. The site runs without any keys. The live parts are simply hidden until their keys are set.
 
+Before pushing, the same checks as CI:
+
+```bash
+npm run lint && npm run typecheck && npm test && npm run build
+```
+
 ### Environment variables
 
 | Variable | What it's for |
@@ -77,8 +84,11 @@ Then open http://localhost:3000. The site runs without any keys. The live parts 
 
 - `src/data/site.ts`: name, bio and social links
 - `src/data/projects.ts`: the project cards
-- `src/data/skills.ts`: skills and tools, plus the short list shown first
+- `src/data/skills.ts`: every tool with its icon, and the "Usual stack" line. After adding an icon, run `npm run icons` to download it into `public/icons`
 - `src/data/journey.ts`: the Journey timeline
+- `src/data/notes.ts` and `src/content/notes/*.mdx`: the [Notes](https://primewaaag.com/notes). Add an entry and an `.mdx` file with the same slug; `draft: true` keeps it hidden
+- `src/content/projects/*.mdx`: the project write-ups
+- `src/content/pages/privacy.mdx`: the privacy page (change the date in `src/app/privacy/page.tsx` with it)
 - `src/data/setup.ts`: the [/setup](https://primewaaag.com/setup) page
 
 </details>
