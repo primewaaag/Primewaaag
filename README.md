@@ -37,8 +37,6 @@ My full list of skills and tools is on [primewaaag.com](https://primewaaag.com/#
 
 Got an idea or a project? I'm always up for building something new. Email me or come say hi on Discord.
 
-## ☕ Support me
+## 💜 Support me
 
-If you like what I make, you can support me on [GitHub Sponsors](https://github.com/sponsors/primewaaag), on [Twitch](https://www.twitch.tv/subs/primewaaag) or here:
-
-<a href="https://www.buymeacoffee.com/primewaaag"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="50" width="210" alt="Buy Me A Coffee" /></a>
+If you like what I make, you can support me on [GitHub Sponsors](https://github.com/sponsors/primewaaag) or on [Twitch](https://www.twitch.tv/subs/primewaaag).
